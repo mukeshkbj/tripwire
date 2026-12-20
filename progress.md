@@ -51,28 +51,46 @@ Evidence: `npx tsc --noEmit` clean; `npx vitest run` 59/59.
   Applied: semantic shortlist fallback, conflict comment, user-context sync,
   wording. 64 tests.
 
-## Remaining
+## Done (20 Dec, live test on one-atlas-bjfw, development v6.x)
 
-1. Node 24.22+ so Forge CLI 16.2 runs. Global CLI is now 16.2. winget upgrade
-   of system Node is pending (likely a UAC prompt). Portable fallback:
-   `C:\Users\mukes\tools\node-v24.22.3-win-x64\node.exe` +
-   `C:\Users\mukes\bin\npm-global\node_modules\@forge\cli\out\bin\cli.js`.
-   CLI 16 `forge lint` needs login.
-2. User: `forge login`.
-3. Deploy to development, install in Jira and Confluence on
-   one-atlas-bjfw.atlassian.net, then verify in a browser and take screenshots:
-   - macro config form writes `guestParams` as expected (sample ADF matches);
-   - sample register creation and sync; `canGovern` (mypermissions as user);
-   - Rovo action context shape: where the caller accountId arrives;
-   - issue trigger -> conflict on the panel; re-check; exception request and
-     approval;
-   - Rovo agent in Jira and in Confluence (which storage does it see?);
-   - `rovo:mcp` tool names and external connection.
-4. Production deploy, distribution sharing, installation link (user).
-5. Submission docs: DEVPOST, TESTING, VIDEO_SCRIPT, DEPLOY_CHECKLIST,
-   JUDGING_SELF_CHECK; `docs/judges-setup.md`.
-6. Independent reviews (code; mock judge) on claude-sonnet-5-5; fix findings.
-7. GitHub repo (ask before making it public), push.
+Verified in the browser:
+
+- Register page: setup screen; sample register in space TW (page 13336577);
+  10 decisions sync; Decisions, Conflicts and Sources tabs.
+- Issue trigger: new story PAY-22 (Redis) gets a DEC-9 conflict and an
+  automatic Jira comment within 30 s. PAY-23 (README) gets no comment.
+- Issue panel: conflict card with reason and quote; Check again; exception
+  request; approval on the register; header "Covered by an exception".
+- Confluence macros render with status, scope chips and owner.
+- Rovo agent "Tripwire (Jira)": answers with decision id, rule, owner, link
+  and the options. The agent is listed twice (Jira and Confluence installs).
+
+Fixed during the live test:
+
+- Judge prompt: review-gated rules without a named approval are conflicts
+  (the model said "unclear" before).
+- UI Kit text inputs are uncontrolled (controlled ones dropped keystrokes).
+- Date picker placeholder, table column widths, panel header for excepted
+  conflicts, panel copy "Tripwire Decisions tab".
+- Stale conflicts on PAY-17..21 re-checked; DEC-2 noise gone.
+
+Docs: TESTING (live steps), VIDEO_SCRIPT (3:00), JUDGING_SELF_CHECK (scores
+8/7/7/7/6), README screenshots in docs/images. Forge credential files deleted.
+
+Evidence: `npm run check` 64/64 tests, typecheck clean; `forge install list`
+shows both development installs up to date.
+
+## Remaining (need the user)
+
+1. Production deploy, distribution sharing and installation link
+   (DEPLOY_CHECKLIST.md). Forge commands need FORGE_EMAIL/FORGE_API_TOKEN
+   again: request a new secret, because the old files are deleted.
+2. Make the GitHub repo public (separate OK).
+3. Record the video; fill [INSTALL_LINK], [REPO_URL], [VIDEO_URL].
+4. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
+
+Not verified live: `rovo:mcp` external connection (needs an admin toggle);
+exception expiry reopening (unit-tested only).
 
 ## Platform facts (verified earlier, do not relearn)
 
