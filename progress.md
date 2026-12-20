@@ -101,13 +101,11 @@ shows both development installs up to date.
   `python demo/build.py` from demo/shots (live dev site, PAY-24 created for
   it) with the Windows "Hazel" SAPI voice.
 - YouTube: uploaded as a private draft "tripwire demo" on the signed-in
-  channel, the user verified the account and set it unlisted.
+  channel, the user verified the account and set it Public.
 
 ## Remaining (need the user)
 
-1. Video is on YouTube, unlisted: https://youtu.be/5BotB3nu4iQ (plays
-   signed out; URL in DEVPOST.md). The brief asked for Public; switch it if
-   the official rules require a public video.
+1. Done: video Public at https://youtu.be/5BotB3nu4iQ (checked signed out).
 2. Redeploy development and production with the review fixes (needs Forge
    credentials).
 3. Submit on Devpost from the user's account, using DEVPOST.md.
