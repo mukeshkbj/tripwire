@@ -205,8 +205,13 @@ function App() {
     );
   }
 
-  const [appearance, label] = data.run ? RUN_STATUS[data.run.status] ?? RUN_STATUS.unclear : ['default' as const, 'Not checked yet'];
   const shown = data.conflicts.filter((c) => c.status === 'open' || c.status === 'excepted');
+  const allExcepted = shown.length > 0 && shown.every((c) => c.status === 'excepted');
+  const [appearance, label] = allExcepted
+    ? (['success', 'Covered by an exception'] as const)
+    : data.run
+      ? RUN_STATUS[data.run.status] ?? RUN_STATUS.unclear
+      : (['default', 'Not checked yet'] as const);
 
   return (
     <Stack space="space.150">
