@@ -28,9 +28,16 @@ evening; the user records the video and submits Tuesday morning.
   script.
 - Docs: README, SKILL.md, architecture, docs/submission (TESTING, DEPLOY_CHECKLIST,
   DEVPOST, VIDEO_SCRIPT), docs/judges-setup.md. JUDGING_SELF_CHECK after live test.
-- Code review delegated (claude-sonnet-5-5), results pending.
+- Code review (claude-sonnet-5-5): 36 findings. Fixed in commit "Fix code
+  review findings": governance checks as the user, context-derived issue and
+  project keys, evidence gate limits, fenced system prompt, LLM timeout and
+  concurrency, supersede scope inheritance, duplicate ids, disconnect
+  cleanup, id validation, no-register status, expiry validation, label
+  discovery removed, UI error states. Accepted and documented: free-text
+  owner (admins approve), trusted "complies", Rovo from Confluence sees an
+  empty store.
 
-Evidence: `npx tsc --noEmit` clean; `npx vitest run` 41/41.
+Evidence: `npx tsc --noEmit` clean; `npx vitest run` 59/59.
 
 ## Remaining
 
@@ -43,7 +50,8 @@ Evidence: `npx tsc --noEmit` clean; `npx vitest run` 41/41.
 3. Deploy to development, install in Jira and Confluence on
    one-atlas-bjfw.atlassian.net, then verify in a browser and take screenshots:
    - macro config form writes `guestParams` as expected (sample ADF matches);
-   - sample register creation, label, sync;
+   - sample register creation and sync; `canGovern` (mypermissions as user);
+   - Rovo action context shape: where the caller accountId arrives;
    - issue trigger -> conflict on the panel; re-check; exception request and
      approval;
    - Rovo agent in Jira and in Confluence (which storage does it see?);
