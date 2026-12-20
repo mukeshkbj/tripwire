@@ -1,4 +1,4 @@
-import type { ChangeSummary, TargetType } from './decisions/model';
+import type { ChangeSummary } from './decisions/model';
 
 export interface JiraIssueLike {
   key: string;
@@ -31,45 +31,9 @@ export function summarizeIssue(issue: JiraIssueLike): ChangeSummary {
   };
 }
 
-export interface PullRequestLike {
-  id: string | number;
-  title?: string;
-  description?: string;
-  source?: { branch?: { name?: string } };
-  destination?: { repository?: { full_name?: string } };
-  filePaths?: string[];
-  dependencies?: string[];
-}
-
-export function summarizePullRequest(pr: PullRequestLike): ChangeSummary {
-  return {
-    targetType: 'pr',
-    targetId: String(pr.id),
-    components: [],
-    labels: [],
-    filePaths: pr.filePaths ?? [],
-    dependencies: pr.dependencies ?? [],
-    text: [pr.title ?? '', pr.description ?? '', pr.source?.branch?.name ?? '']
-      .filter(Boolean)
-      .join('\n'),
-  };
-}
-
-export function summarizePage(pageId: string, title: string, bodyText: string): ChangeSummary {
-  return {
-    targetType: 'page',
-    targetId: pageId,
-    components: [],
-    labels: [],
-    filePaths: [],
-    dependencies: [],
-    text: [title, bodyText].filter(Boolean).join('\n'),
-  };
-}
-
 export function summarizeAgentCall(callId: string, description: string): ChangeSummary {
   return {
-    targetType: 'agent-call' as TargetType,
+    targetType: 'agent-call',
     targetId: callId,
     components: [],
     labels: [],

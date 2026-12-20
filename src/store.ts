@@ -1,68 +1,60 @@
-import { startsWith, storage } from '@forge/api';
-import type { Conflict, Decision, ExceptionRecord } from './decisions/model';
+import { kvs as storage, WhereConditions } from '@forge/kvs';
+import type { CheckRun, Conflict, Decision, DecisionStatus, ExceptionRecord } from './decisions/model';
 
-const DECISION_PREFIX = 'decision:';
-const CONFLICT_PREFIX = 'conflict:';
-const EXCEPTION_PREFIX = 'exception:';
-const COUNTER_KEY = 'counter:decision';
+const DECISION = 'decision:';
+const CONFLICT = 'conflict:';
+const EXCEPTION = 'exception:';
+const CHECK = 'check:';
 
 async function scanAll<T>(prefix: string): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | undefined;
   do {
-    let q = storage.query().where('key', startsWith(prefix));
+    let q = storage.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     if (cursor) q = q.cursor(cursor);
-    const page = await q.limit(100).getMany();
+    const page = await q.getMany();
     for (const r of page.results) out.push(r.value as T);
     cursor = page.nextCursor;
   } while (cursor);
   return out;
 }
 
-export async function saveDecision(d: Decision): Promise<void> {
-  await storage.set(`${DECISION_PREFIX}${d.id}`, d);
+async function getOne<T>(key: string): Promise<T | null> {
+  return ((await storage.get(key)) as T | undefined) ?? null;
 }
 
-export async function getDecision(id: string): Promise<Decision | null> {
-  return ((await storage.get(`${DECISION_PREFIX}${id}`)) as Decision) ?? null;
-}
+export const saveDecision = (d: Decision) => storage.set(`${DECISION}${d.id}`, d);
+export const deleteDecision = (id: string) => storage.delete(`${DECISION}${id}`);
+export const getDecision = (id: string) => getOne<Decision>(`${DECISION}${id}`);
+export const listDecisions = () => scanAll<Decision>(DECISION);
 
-export async function listDecisions(): Promise<Decision[]> {
-  return scanAll<Decision>(DECISION_PREFIX);
-}
-
-export async function nextDecisionId(): Promise<string> {
-  const n = ((await storage.get(COUNTER_KEY)) as number | undefined) ?? 0;
-  await storage.set(COUNTER_KEY, n + 1);
-  return `DEC-${n + 1}`;
-}
-
-export async function saveConflict(c: Conflict): Promise<void> {
-  await storage.set(`${CONFLICT_PREFIX}${c.id}`, c);
-}
-
-export async function findConflict(decisionId: string, targetId: string): Promise<Conflict | null> {
-  const all = await scanAll<Conflict>(CONFLICT_PREFIX);
-  return all.find((c) => c.decisionId === decisionId && c.targetId === targetId) ?? null;
-}
+export const saveConflict = (c: Conflict) => storage.set(`${CONFLICT}${c.id}`, c);
+export const getConflict = (id: string) => getOne<Conflict>(`${CONFLICT}${id}`);
 
 export async function listConflicts(status?: Conflict['status']): Promise<Conflict[]> {
-  const all = await scanAll<Conflict>(CONFLICT_PREFIX);
+  const all = await scanAll<Conflict>(CONFLICT);
   return status ? all.filter((c) => c.status === status) : all;
 }
 
-export async function saveException(e: ExceptionRecord): Promise<void> {
-  await storage.set(`${EXCEPTION_PREFIX}${e.conflictId}`, e);
+export const saveException = (e: ExceptionRecord) => storage.set(`${EXCEPTION}${e.conflictId}`, e);
+export const getException = (conflictId: string) => getOne<ExceptionRecord>(`${EXCEPTION}${conflictId}`);
+export const listExceptions = () => scanAll<ExceptionRecord>(EXCEPTION);
+
+export const saveCheckRun = (r: CheckRun) => storage.set(`${CHECK}${r.targetId}`, r);
+export const getCheckRun = (targetId: string) => getOne<CheckRun>(`${CHECK}${targetId}`);
+
+export interface SyncState {
+  pageIds: string[];
+  lastSyncAt?: string;
+  lastError?: string;
 }
 
-export async function getException(conflictId: string): Promise<ExceptionRecord | null> {
-  return ((await storage.get(`${EXCEPTION_PREFIX}${conflictId}`)) as ExceptionRecord) ?? null;
-}
+export const getSyncState = async () => (await getOne<SyncState>('config:sync')) ?? { pageIds: [] };
+export const saveSyncState = (s: SyncState) => storage.set('config:sync', s);
 
-export async function getConfig(key: string): Promise<string | null> {
-  return ((await storage.get(`config:${key}`)) as string | undefined) ?? null;
-}
+export const getStatusOverrides = async () =>
+  (await getOne<Record<string, DecisionStatus>>('config:overrides')) ?? {};
 
-export async function setConfig(key: string, value: string): Promise<void> {
-  await storage.set(`config:${key}`, value);
+export async function setStatusOverride(id: string, status: DecisionStatus): Promise<void> {
+  await storage.set('config:overrides', { ...(await getStatusOverrides()), [id]: status });
 }

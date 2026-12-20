@@ -1,112 +1,131 @@
-import { checkAndRecord } from './checkAndRecord';
+import { checkChange } from './checkAndRecord';
+import type { Conflict, DecisionStatus } from './decisions/model';
 import { parseDecision } from './decisions/parser';
 import { supersede } from './decisions/supersession';
 import { summarizeAgentCall } from './normalize';
-import { writeConflictObject, writeDecisionObject } from './graph';
-import { getConnectionId } from './checkAndRecord';
 import * as store from './store';
+import { currentDecisions } from './sync';
 
-interface Payload {
-  [k: string]: unknown;
+type Payload = Record<string, unknown>;
+interface InvocationContext {
+  principal?: { accountId?: string };
 }
 
-export async function checkAgainstDecisions(payload: Payload) {
-  const description = String(payload.description ?? '');
+const text = (v: unknown) => (v == null ? '' : String(v).trim());
+const accountOf = (context?: InvocationContext) => context?.principal?.accountId ?? 'unknown';
+
+export async function checkPlan(description: string) {
   if (!description) return { error: 'description is required' };
-  const conflicts = await checkAndRecord(summarizeAgentCall(String(payload.callId ?? 'agent-call'), description));
-  const decisions = await store.listDecisions();
+  const report = await checkChange(summarizeAgentCall('agent-check', description), false);
   return {
-    verdict: conflicts.some((c) => c.verdict === 'conflicts') ? 'conflicts' : 'clear',
-    conflicts: conflicts.map((c) => ({
-      conflictId: c.id,
-      decisionId: c.decisionId,
-      decision: decisions.find((d) => d.id === c.decisionId)?.title ?? c.decisionTitle,
-      rule: decisions.find((d) => d.id === c.decisionId)?.rule ?? '',
-      evidence: c.evidence,
-      owner: c.decisionOwner,
-      link: c.sourceUrl ?? null,
-    })),
+    verdict: report.status,
+    note:
+      report.status === 'unavailable'
+        ? 'The AI reviewer could not run, so some decisions were not judged. Treat this as unchecked, not as clear.'
+        : undefined,
+    ...report,
   };
 }
 
-export async function listDecisions(payload: Payload) {
-  const status = String(payload.status ?? '');
-  const decisions = await store.listDecisions();
-  const filtered = status ? decisions.filter((d) => d.status === status) : decisions;
-  return { decisions: filtered };
+export async function decisionsWithCounts(status?: string) {
+  const [decisions, conflicts] = await Promise.all([currentDecisions(), store.listConflicts()]);
+  return decisions
+    .filter((d) => !status || d.status === status)
+    .sort((a, b) => Number(a.id.replace(/\D/g, '')) - Number(b.id.replace(/\D/g, '')))
+    .map((d) => ({
+      ...d,
+      openConflicts: conflicts.filter((c) => c.decisionId === d.id && c.status === 'open').length,
+      exceptions: conflicts.filter((c) => c.decisionId === d.id && c.status === 'excepted').length,
+    }));
 }
 
-export async function getDecision(payload: Payload) {
-  const id = String(payload.id ?? '');
-  const d = await store.getDecision(id);
-  if (!d) return { error: `decision not found: ${id}` };
-  const conflicts = (await store.listConflicts('open')).filter((c) => c.decisionId === id);
-  return { decision: d, openConflicts: conflicts.length };
+export async function conflictsView(filter: { status?: string; targetId?: string; decisionId?: string } = {}) {
+  const [conflicts, decisions, exceptions] = await Promise.all([
+    store.listConflicts(),
+    store.listDecisions(),
+    store.listExceptions(),
+  ]);
+  return conflicts
+    .filter((c) => (filter.status ? c.status === filter.status : c.status === 'open' || c.status === 'excepted'))
+    .filter((c) => !filter.targetId || c.targetId === filter.targetId)
+    .filter((c) => !filter.decisionId || c.decisionId === filter.decisionId)
+    .map((c) => {
+      const d = decisions.find((x) => x.id === c.decisionId);
+      return {
+        ...c,
+        title: d?.title ?? c.decisionId,
+        rule: d?.rule ?? '',
+        owner: d?.owner ?? '',
+        link: d?.sourceUrl ?? null,
+        exception: exceptions.find((e) => e.conflictId === c.id) ?? null,
+      };
+    });
 }
 
-export async function confirmDecision(payload: Payload) {
-  const id = String(payload.id ?? '');
-  const d = await store.getDecision(id);
-  if (!d) return { error: `decision not found: ${id}` };
-  const confirmed = { ...d, status: 'accepted' as const };
-  await store.saveDecision(confirmed);
-  const connectionId = await getConnectionId();
-  if (connectionId) await writeDecisionObject(confirmed);
-  return { decision: confirmed };
-}
-
-export async function requestException(payload: Payload) {
-  const conflictId = String(payload.conflictId ?? '');
-  const conflict = (await store.listConflicts()).find((c) => c.id === conflictId);
+export async function requestException(conflictId: string, reason: string, expiry: string, requestedBy: string) {
+  const conflict = await store.getConflict(conflictId);
   if (!conflict) return { error: `conflict not found: ${conflictId}` };
-  await store.saveException({
-    conflictId,
-    approver: '',
-    reason: String(payload.reason ?? ''),
-    expiry: payload.expiry ? String(payload.expiry) : undefined,
-  });
-  return { status: 'exception-requested', conflictId };
+  if (conflict.status !== 'open') return { error: `conflict ${conflictId} is ${conflict.status}, not open` };
+  if (!reason) return { error: 'reason is required' };
+  if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return { error: 'expiry must be a date like 2027-03-31' };
+  await store.saveException({ conflictId, reason, requestedBy, expiry: expiry || undefined });
+  return { status: 'exception-requested', conflictId, reason, expiry: expiry || null };
 }
 
-export async function approveException(payload: Payload) {
-  const conflictId = String(payload.conflictId ?? '');
-  const approver = String(payload.approver ?? '');
-  if (!approver) return { error: 'approver is required' };
-  const exception = await store.getException(conflictId);
-  if (!exception) return { error: `no exception request for: ${conflictId}` };
+export async function approveException(conflictId: string, approver: string) {
+  const [conflict, exception] = await Promise.all([store.getConflict(conflictId), store.getException(conflictId)]);
+  if (!conflict) return { error: `conflict not found: ${conflictId}` };
+  if (!exception || exception.approver) return { error: `no pending exception request for ${conflictId}` };
   await store.saveException({ ...exception, approver });
-  const conflict = (await store.listConflicts()).find((c) => c.id === conflictId);
-  if (conflict) await store.saveConflict({ ...conflict, status: 'excepted', resolvedBy: approver });
-  return { status: 'excepted', conflictId };
+  const excepted: Conflict = { ...conflict, status: 'excepted', resolvedBy: approver };
+  await store.saveConflict(excepted);
+  return { status: 'excepted', conflictId, expiry: exception.expiry ?? null };
 }
 
-export async function supersedeDecision(payload: Payload) {
-  const decisionId = String(payload.decisionId ?? '');
-  const decisions = await store.listDecisions();
-  const conflicts = await store.listConflicts();
-  const replacement = parseDecision({
-    id: String(payload.replacementId ?? ''),
-    title: payload.title,
-    rule: payload.rule,
-    owner: payload.owner,
-    status: 'accepted',
-  });
-  const result = supersede(decisions, conflicts, decisionId, replacement);
-  for (const d of result.decisions) await store.saveDecision(d);
-  for (const c of result.conflicts) await store.saveConflict(c);
-  const connectionId = await getConnectionId();
-  if (connectionId) {
-    await writeDecisionObject(replacement);
-    for (const c of result.conflicts.filter((c) => c.decisionId === decisionId)) {
-      await writeConflictObject(c);
-    }
-  }
+export async function setDecisionStatus(id: string, status: DecisionStatus) {
+  const d = await store.getDecision(id);
+  if (!d) return { error: `decision not found: ${id}` };
+  await store.setStatusOverride(id, status);
+  const updated = { ...d, status };
+  await store.saveDecision(updated);
+  return { decision: updated };
+}
+
+export async function supersedeDecision(input: Payload) {
+  const decisionId = text(input.decisionId);
+  if (!(await store.getDecision(decisionId))) return { error: `decision not found: ${decisionId}` };
+  const replacement = {
+    ...parseDecision({
+      id: text(input.replacementId),
+      title: input.title,
+      rule: input.rule,
+      owner: input.owner,
+      status: 'accepted',
+    }),
+    origin: 'app' as const,
+  };
+  if (!replacement.id) return { error: 'replacementId is required' };
+  const result = supersede(await store.listDecisions(), await store.listConflicts(), decisionId, replacement);
+  await store.setStatusOverride(decisionId, 'superseded');
+  await Promise.all([...result.decisions.map(store.saveDecision), ...result.conflicts.map(store.saveConflict)]);
   return { superseded: decisionId, replacement: replacement.id };
 }
 
-export async function getConflicts(payload: Payload) {
-  const status = payload.status as Parameters<typeof store.listConflicts>[0];
-  const conflicts = await store.listConflicts(status ?? 'open');
-  const targetId = payload.targetId ? String(payload.targetId) : null;
-  return { conflicts: targetId ? conflicts.filter((c) => c.targetId === targetId) : conflicts };
+/* Rovo action handlers: (payload, context). Inputs arrive on the payload. */
+
+export const rovoCheck = (p: Payload) => checkPlan(text(p.description));
+export const rovoListDecisions = async (p: Payload) => ({ decisions: await decisionsWithCounts(text(p.status) || undefined) });
+export async function rovoGetDecision(p: Payload) {
+  const id = text(p.id).toUpperCase();
+  const decision = (await decisionsWithCounts()).find((d) => d.id === id);
+  if (!decision) return { error: `decision not found: ${id}` };
+  return { decision, conflicts: await conflictsView({ decisionId: id }) };
 }
+export const rovoGetConflicts = async (p: Payload) => ({
+  conflicts: await conflictsView({ status: text(p.status) || undefined, targetId: text(p.targetId).toUpperCase() || undefined }),
+});
+export const rovoRequestException = (p: Payload, c?: InvocationContext) =>
+  requestException(text(p.conflictId), text(p.reason), text(p.expiry), accountOf(c));
+export const rovoApproveException = (p: Payload, c?: InvocationContext) => approveException(text(p.conflictId), accountOf(c));
+export const rovoConfirmDecision = (p: Payload) => setDecisionStatus(text(p.id).toUpperCase(), 'accepted');
+export const rovoSupersedeDecision = (p: Payload) => supersedeDecision(p);

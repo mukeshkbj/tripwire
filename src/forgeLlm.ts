@@ -1,43 +1,26 @@
 import { chat } from '@forge/llm';
 import type { VerdictLLM } from './checks/pipeline';
 import { buildJudgePrompt } from './checks/prompt';
-import type { ChangeSummary, Decision, VerdictResult } from './decisions/model';
+import { parseVerdict, UNAVAILABLE } from './checks/verdict';
 
-const UNCLEAR: VerdictResult = { verdict: 'unclear', quote: '', confidence: 'low' };
+/** Forge-hosted model that judges each candidate decision. Sonnet 5.5 takes no temperature parameter. */
+export const JUDGE_MODEL = 'claude-sonnet-5-5';
 
-class ForgeHostedLlm implements VerdictLLM {
-  async judge(change: ChangeSummary, decision: Decision): Promise<VerdictResult> {
-    let raw: string;
+export const forgeLlm: VerdictLLM = {
+  async judge(change, decision) {
     try {
       const res = await chat({
-        model: 'claude-sonnet-4-5-20250929',
-        messages: [
-          { role: 'user', content: [{ type: 'text', text: buildJudgePrompt(change, decision) }] },
-        ],
+        model: JUDGE_MODEL,
+        messages: [{ role: 'user', content: buildJudgePrompt(change, decision) }],
         max_completion_tokens: 400,
-        temperature: 0,
       });
       const content = res.choices?.[0]?.message?.content;
-      raw = typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('');
+      const raw = typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('');
+      return parseVerdict(raw);
     } catch (e) {
-      console.warn(`tripwire: llm judge failed for ${decision.id}: ${e}`);
-      return UNCLEAR;
+      const detail = (e as { context?: { responseText?: string } }).context?.responseText ?? String(e);
+      console.warn(`tripwire: llm judge failed for ${decision.id}: ${detail}`);
+      return UNAVAILABLE;
     }
-    try {
-      const parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
-      const verdict = parsed.verdict === 'conflicts' || parsed.verdict === 'complies' ? parsed.verdict : 'unclear';
-      return {
-        verdict,
-        quote: typeof parsed.quote === 'string' ? parsed.quote : '',
-        clause: typeof parsed.clause === 'string' ? parsed.clause : undefined,
-        confidence: parsed.confidence === 'high' ? 'high' : 'low',
-      };
-    } catch {
-      return UNCLEAR;
-    }
-  }
-}
-
-export function createLlm(): VerdictLLM {
-  return new ForgeHostedLlm();
-}
+  },
+};

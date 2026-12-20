@@ -1,16 +1,12 @@
 export {
-  approveException,
-  checkAgainstDecisions,
-  confirmDecision,
-  getConflicts,
-  getDecision,
-  listDecisions,
-  requestException,
-  supersedeDecision,
+  rovoApproveException,
+  rovoCheck,
+  rovoConfirmDecision,
+  rovoGetConflicts,
+  rovoGetDecision,
+  rovoListDecisions,
+  rovoRequestException,
+  rovoSupersedeDecision,
 } from './actions';
-export { onIssueEvent, onPageEvent, onPrEvent, rescan } from './triggers';
-export {
-  issuePanelHandler as issuePanelResolver,
-  registerHandler as registerResolver,
-  macroHandler as macroResolver,
-} from './panels';
+export { onIssueEvent, rescan } from './triggers';
+export { issuePanelHandler, registerHandler } from './panels';

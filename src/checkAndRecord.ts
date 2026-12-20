@@ -1,70 +1,79 @@
-import { conflictsOf, runCheck } from './checks/pipeline';
-import { buildScopeIndex } from './decisions/scopeIndex';
+import { runCheck, summarizeOutcome, type OutcomeSummary } from './checks/pipeline';
+import { reconcileConflicts } from './checks/reconcile';
 import type { ChangeSummary, Conflict } from './decisions/model';
-import { createLlm } from './forgeLlm';
-import { writeConflictObject } from './graph';
-import { discoverDecisionPages } from './jiraApi';
-import { ingestPage } from './triggers';
+import { buildScopeIndex } from './decisions/scopeIndex';
+import { forgeLlm } from './forgeLlm';
 import * as store from './store';
+import { currentDecisions } from './sync';
 
-export interface RecordedConflict extends Conflict {
-  decisionTitle: string;
-  decisionOwner: string;
-  sourceUrl?: string;
+export interface CheckFinding {
+  decisionId: string;
+  title: string;
+  rule: string;
+  owner: string;
+  link: string | null;
+  verdict: 'conflicts' | 'unclear';
+  evidence: string;
+  why: string | null;
 }
 
-export async function getConnectionId(): Promise<string | null> {
-  return store.getConfig('connection-id');
+export interface CheckReport {
+  status: OutcomeSummary['status'];
+  checkedAt: string;
+  decisionsInRegister: number;
+  checkedDecisionIds: string[];
+  unavailableDecisionIds: string[];
+  findings: CheckFinding[];
 }
 
-export async function ingestDecisionPages() {
-  try {
-    const pageIds = await discoverDecisionPages();
-    console.log(`tripwire: ingest start, pages=${pageIds.join(',') || 'none'}`);
-    for (const pageId of pageIds) {
-      try {
-        const { parsed } = await ingestPage(pageId);
-        console.log(`tripwire: ingested page ${pageId}: ${parsed} macros`);
-      } catch (e) {
-        console.error(`tripwire: ingest page ${pageId} failed: ${e}`);
-      }
-    }
-  } catch (e) {
-    console.error(`tripwire: decision discovery failed: ${e}`);
-  }
-  return store.listDecisions();
-}
+export const conflictId = (decisionId: string, targetId: string) => `tw-${decisionId}-${targetId}`;
 
-export async function checkAndRecord(change: ChangeSummary): Promise<RecordedConflict[]> {
-  let decisions = await store.listDecisions();
-  if (decisions.length === 0) decisions = await ingestDecisionPages();
-  const outcome = await runCheck(change, buildScopeIndex(decisions), createLlm());
+/**
+ * Check one change against the register. With `record`, conflicts for the
+ * target are written and reconciled, and the run is kept for the issue panel.
+ */
+export async function checkChange(change: ChangeSummary, record: boolean): Promise<CheckReport> {
+  const decisions = await currentDecisions();
+  const outcome = await runCheck(change, buildScopeIndex(decisions), forgeLlm);
+  const summary = summarizeOutcome(outcome);
+  const report: CheckReport = {
+    status: summary.status,
+    checkedAt: new Date().toISOString(),
+    decisionsInRegister: decisions.length,
+    checkedDecisionIds: outcome.checks.map((c) => c.decision.id),
+    unavailableDecisionIds: summary.unjudgedDecisionIds,
+    findings: summary.findings.map(({ decision, result }) => ({
+      decisionId: decision.id,
+      title: decision.title,
+      rule: decision.rule,
+      owner: decision.owner,
+      link: decision.sourceUrl ?? null,
+      verdict: result.verdict === 'conflicts' ? 'conflicts' : 'unclear',
+      evidence: result.quote,
+      why: result.clause ?? null,
+    })),
+  };
   console.log(
-    `tripwire: ${change.targetType} ${change.targetId} -> ${outcome.status}, ` +
-      `${decisions.length} decisions [${decisions.map((d) => `${d.id}:${d.status}`).join(',')}], ${outcome.checks.map((c) => `${c.decision.id}:${c.result.verdict}`).join(' ') || 'no checks'}`
+    `tripwire: ${change.targetType} ${change.targetId} -> ${report.status}; checked ${report.checkedDecisionIds.join(',') || 'none'}`
   );
-  const connectionId = await getConnectionId();
-  const out: RecordedConflict[] = [];
-  for (const c of conflictsOf(outcome)) {
-    const conflict: Conflict = {
-      id: `tw-${c.decision.id}-${change.targetId}`,
-      decisionId: c.decision.id,
-      targetType: change.targetType,
-      targetId: change.targetId,
-      verdict: c.result.verdict === 'conflicts' ? 'conflicts' : 'unclear',
-      evidence: c.result.quote,
-      status: 'open',
-    };
-    const existing = await store.findConflict(conflict.decisionId, conflict.targetId);
-    if (existing?.status === 'excepted' || existing?.status === 'superseded') continue;
-    await store.saveConflict(conflict);
-    if (connectionId) await writeConflictObject(conflict);
-    out.push({
-      ...conflict,
-      decisionTitle: c.decision.title,
-      decisionOwner: c.decision.owner,
-      sourceUrl: c.decision.sourceUrl,
-    });
-  }
-  return out;
+  if (!record) return report;
+
+  const findings: Conflict[] = report.findings.map((f) => ({
+    id: conflictId(f.decisionId, change.targetId),
+    decisionId: f.decisionId,
+    targetType: change.targetType,
+    targetId: change.targetId,
+    verdict: f.verdict,
+    evidence: f.evidence,
+    status: 'open',
+  }));
+  const existing = (await store.listConflicts()).filter((c) => c.targetId === change.targetId);
+  await Promise.all(reconcileConflicts(existing, findings, report.unavailableDecisionIds).map(store.saveConflict));
+  await store.saveCheckRun({
+    targetId: change.targetId,
+    at: report.checkedAt,
+    status: report.status,
+    decisionIds: report.checkedDecisionIds,
+  });
+  return report;
 }
