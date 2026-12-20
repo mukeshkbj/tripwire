@@ -35,4 +35,9 @@ describe('parseDecision', () => {
   it('rejects an unknown status', () => {
     expect(() => parseDecision({ id: 'X', title: 't', rule: 'r', owner: 'o', status: 'maybe' })).toThrow('status');
   });
+
+  it('reads select values stored as { label, value }', () => {
+    const d = parseDecision({ id: 'X', title: 't', rule: 'r', owner: 'o', status: { label: 'accepted', value: 'accepted' } });
+    expect(d.status).toBe('accepted');
+  });
 });

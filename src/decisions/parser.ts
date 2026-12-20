@@ -2,13 +2,22 @@ import type { Decision, Scope } from './model';
 
 const STATUSES = new Set(['proposed', 'accepted', 'superseded', 'deprecated']);
 
-function list(value: unknown): string[] {
+/** Macro config stores select fields as { label, value }; everything else as plain values. */
+function plain(value: unknown): unknown {
+  return value && typeof value === 'object' && !Array.isArray(value) && 'value' in value
+    ? (value as { value: unknown }).value
+    : value;
+}
+
+function list(raw: unknown): string[] {
+  const value = plain(raw);
   if (value == null) return [];
   if (Array.isArray(value)) return value.map(String).map((s) => s.trim()).filter(Boolean);
   return String(value).split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-function str(value: unknown): string | undefined {
+function str(raw: unknown): string | undefined {
+  const value = plain(raw);
   const s = value == null ? '' : String(value).trim();
   return s || undefined;
 }

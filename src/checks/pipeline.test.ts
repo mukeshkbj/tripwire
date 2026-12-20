@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conflictsOf, runCheck, VerdictLLM } from './pipeline';
+import { runCheck, summarizeOutcome, VerdictLLM } from './pipeline';
 import { buildScopeIndex } from '../decisions/scopeIndex';
 import type { ChangeSummary, Decision, VerdictResult } from '../decisions/model';
 
@@ -41,7 +41,7 @@ describe('pipeline', () => {
       llm({ 'DEC-9': { verdict: 'conflicts', quote: 'Redis cache', confidence: 'high' } })
     );
     expect(out.status).toBe('checked');
-    expect(conflictsOf(out).map((c) => c.decision.id)).toEqual(['DEC-9']);
+    expect(summarizeOutcome(out).findings.map((c) => c.decision.id)).toEqual(['DEC-9']);
   });
 
   it('drops a hallucinated conflict through the evidence gate', async () => {
@@ -51,7 +51,7 @@ describe('pipeline', () => {
       idx,
       llm({ 'DEC-9': { verdict: 'conflicts', quote: 'invented quote not in text', confidence: 'high' } })
     );
-    expect(conflictsOf(out)[0].result.verdict).toBe('unclear');
+    expect(summarizeOutcome(out).findings[0].result.verdict).toBe('unclear');
   });
 
   it('complies verdicts are not surfaced as conflicts', async () => {
@@ -61,6 +61,32 @@ describe('pipeline', () => {
       idx,
       llm({ 'DEC-9': { verdict: 'complies', quote: '', confidence: 'high' } })
     );
-    expect(conflictsOf(out)).toEqual([]);
+    expect(summarizeOutcome(out).findings).toEqual([]);
+  });
+
+  it('summarizes unavailable judgements apart from findings', async () => {
+    const DEC2 = decision('DEC-2', { keywords: ['payments'] });
+    const out = await runCheck(
+      change({ text: 'Add a Redis cache to payments', dependencies: ['redis'] }),
+      buildScopeIndex([DEC9, DEC2]),
+      llm({ 'DEC-9': { verdict: 'unclear', quote: '', confidence: 'low', unavailable: true } })
+    );
+    const s = summarizeOutcome(out);
+    expect(s.status).toBe('unavailable');
+    expect(s.findings).toEqual([]);
+    expect(s.unjudgedDecisionIds).toEqual(['DEC-9']);
+  });
+
+  it('reports conflicts ahead of unavailable judgements', async () => {
+    const DEC2 = decision('DEC-2', { keywords: ['payments'] });
+    const out = await runCheck(
+      change({ text: 'Add a Redis cache to payments', dependencies: ['redis'] }),
+      buildScopeIndex([DEC9, DEC2]),
+      llm({
+        'DEC-9': { verdict: 'conflicts', quote: 'Redis cache', confidence: 'high' },
+        'DEC-2': { verdict: 'unclear', quote: '', confidence: 'low', unavailable: true },
+      })
+    );
+    expect(summarizeOutcome(out).status).toBe('conflicts');
   });
 });

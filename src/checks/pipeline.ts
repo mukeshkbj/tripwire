@@ -32,6 +32,25 @@ export async function runCheck(
   return { status: 'checked', checks };
 }
 
-export function conflictsOf(outcome: CheckOutcome): DecisionCheck[] {
-  return outcome.checks.filter((c) => c.result.verdict !== 'complies');
+export interface OutcomeSummary {
+  status: 'clear' | 'conflicts' | 'unclear' | 'unavailable' | 'no-applicable-decisions';
+  findings: DecisionCheck[];
+  unjudgedDecisionIds: string[];
+}
+
+/** Findings to record, decisions the model could not judge, and the headline status for the target. */
+export function summarizeOutcome(outcome: CheckOutcome): OutcomeSummary {
+  if (outcome.status === 'no-applicable-decisions') {
+    return { status: 'no-applicable-decisions', findings: [], unjudgedDecisionIds: [] };
+  }
+  const unjudged = outcome.checks.filter((c) => c.result.unavailable);
+  const findings = outcome.checks.filter((c) => !c.result.unavailable && c.result.verdict !== 'complies');
+  const status = findings.some((c) => c.result.verdict === 'conflicts')
+    ? 'conflicts'
+    : unjudged.length > 0
+      ? 'unavailable'
+      : findings.length > 0
+        ? 'unclear'
+        : 'clear';
+  return { status, findings, unjudgedDecisionIds: unjudged.map((c) => c.decision.id) };
 }

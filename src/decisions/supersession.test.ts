@@ -17,16 +17,16 @@ describe('supersede', () => {
     expect(decisions.find((d) => d.id === 'DEC-14')!.supersedes).toBe('DEC-9');
   });
 
-  it('closes open and changed conflicts, leaves excepted ones untouched', () => {
+  it('closes open conflicts, leaves excepted ones untouched', () => {
     const conflicts = [
       conflict('C1', 'DEC-9', 'open'),
-      conflict('C2', 'DEC-9', 'changed'),
+      conflict('C2', 'DEC-9', 'resolved'),
       conflict('C3', 'DEC-9', 'excepted'),
       conflict('C4', 'DEC-1', 'open'),
     ];
     const { conflicts: out } = supersede([dec('DEC-1'), dec('DEC-9')], conflicts, 'DEC-9', dec('DEC-14'));
     expect(out.find((c) => c.id === 'C1')!.status).toBe('superseded');
-    expect(out.find((c) => c.id === 'C2')!.status).toBe('superseded');
+    expect(out.find((c) => c.id === 'C2')!.status).toBe('resolved');
     expect(out.find((c) => c.id === 'C3')!.status).toBe('excepted');
     expect(out.find((c) => c.id === 'C4')!.status).toBe('open');
   });

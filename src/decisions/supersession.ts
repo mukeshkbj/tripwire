@@ -18,7 +18,7 @@ export function supersede(
     outDecisions.push({ ...replacement, supersedes: decisionId });
   }
   const outConflicts = conflicts.map((c) =>
-    c.decisionId === decisionId && (c.status === 'open' || c.status === 'changed')
+    c.decisionId === decisionId && c.status === 'open'
       ? { ...c, status: 'superseded' as const }
       : c
   );

@@ -1,7 +1,7 @@
 export type DecisionStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated';
 export type Verdict = 'conflicts' | 'complies' | 'unclear';
-export type ConflictStatus = 'open' | 'changed' | 'excepted' | 'superseded';
-export type TargetType = 'issue' | 'pr' | 'page' | 'agent-call';
+export type ConflictStatus = 'open' | 'resolved' | 'excepted' | 'superseded';
+export type TargetType = 'issue' | 'agent-call';
 
 export interface Scope {
   projects?: string[];
@@ -25,6 +25,7 @@ export interface Decision {
   reviewDate?: string;
   version: number;
   scope: Scope;
+  origin?: 'page' | 'app';
 }
 
 export interface ChangeSummary {
@@ -43,6 +44,7 @@ export interface VerdictResult {
   quote: string;
   clause?: string;
   confidence: 'high' | 'low';
+  unavailable?: boolean;
 }
 
 export interface Conflict {
@@ -54,12 +56,19 @@ export interface Conflict {
   evidence: string;
   status: ConflictStatus;
   resolvedBy?: string;
-  reason?: string;
 }
 
 export interface ExceptionRecord {
   conflictId: string;
-  approver: string;
   reason: string;
+  requestedBy: string;
+  approver?: string;
   expiry?: string;
+}
+
+export interface CheckRun {
+  targetId: string;
+  at: string;
+  status: 'clear' | 'conflicts' | 'unclear' | 'unavailable' | 'no-applicable-decisions';
+  decisionIds: string[];
 }
