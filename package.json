@@ -2,26 +2,32 @@
   "name": "tripwire",
   "version": "0.1.0",
   "private": true,
-  "description": "Decision guardrails for Jira, Bitbucket, Confluence and AI coding agents. Forge app for Codegeist 2026.",
-  "main": "src/index.ts",
+  "description": "Decision guardrails for Jira and Confluence: checks new work against recorded team decisions. Forge app for Codegeist 2026.",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint:forge": "forge lint"
+    "lint": "forge lint",
+    "check": "tsc --noEmit && vitest run"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "node-pty": "^1.1.0",
-    "typescript": "^5.5.0",
-    "vitest": "^2.1.0"
+    "@types/node": "^24.19.5",
+    "@types/react": "^18.3.33",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@forge/api": "^5.0.0",
-    "@forge/llm": "^0.6.4",
-    "@forge/resolver": "^1.6.0",
-    "@forge/teamwork-graph": "^1.0.0"
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/llm": "^1.1.2",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
   },
   "allowScripts": {
-    "node-pty@1.1.0": true
+    "iframe-resizer@4.4.5": false
+  },
+  "overrides": {
+    "prosemirror-view": "^1.42.3"
   }
 }
