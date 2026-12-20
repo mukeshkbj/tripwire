@@ -101,13 +101,13 @@ shows both development installs up to date.
   `python demo/build.py` from demo/shots (live dev site, PAY-24 created for
   it) with the Windows "Hazel" SAPI voice.
 - YouTube: uploaded as a private draft "tripwire demo" on the signed-in
-  channel, then stopped at "Verify that it's you". Not public, no URL yet.
+  channel, the user verified the account and set it unlisted.
 
 ## Remaining (need the user)
 
-1. Finish YouTube: verify the account, then set the draft (or a new upload of
-   demo/tripwire-demo.mp4) to the title in the brief, "Not made for kids",
-   Public; put the URL in DEVPOST.md in place of [VIDEO_URL].
+1. Video is on YouTube, unlisted: https://youtu.be/5BotB3nu4iQ (plays
+   signed out; URL in DEVPOST.md). The brief asked for Public; switch it if
+   the official rules require a public video.
 2. Redeploy development and production with the review fixes (needs Forge
    credentials).
 3. Submit on Devpost from the user's account, using DEVPOST.md.
