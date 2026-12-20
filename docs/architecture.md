@@ -87,4 +87,5 @@ has no connected pages or conflicts.
   permission, checked as the user.
 - Reads use `asApp` so triggers can run. The sample page is created with
   `asUser`, so it lands only in a space the clicking user can edit.
-- Warn, never block: Tripwire does not edit issues or pages.
+- Warn, never block: Tripwire posts one comment on an issue when a conflict
+  first opens, and never edits issue fields or pages.

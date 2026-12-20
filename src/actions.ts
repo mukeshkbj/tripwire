@@ -22,7 +22,8 @@ export async function checkPlan(description: string) {
   const report = await checkChange(summarizeAgentCall('agent-check', description.slice(0, 4000)), false);
   const notes: Record<string, string> = {
     unavailable: 'The AI reviewer could not run, so some decisions were not judged. Treat this plan as unchecked, not as clear.',
-    'no-register': 'No decisions are connected yet. Connect a register on the Tripwire Decisions project page. The plan is unchecked.',
+    'no-register':
+      'No decisions are connected here. Use Tripwire from Jira, and connect a register on the Tripwire Decisions project page. The plan is unchecked.',
   };
   return { verdict: report.status, note: notes[report.status], ...report };
 }

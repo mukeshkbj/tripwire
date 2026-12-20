@@ -23,6 +23,7 @@ export interface ScopeIndex {
   globs: { re: RegExp; decision: Decision }[];
   words: { re: RegExp; decision: Decision }[];
   global: Decision[];
+  active: Decision[];
 }
 
 export function isActive(d: Decision): boolean {
@@ -34,7 +35,7 @@ function indexKey(kind: string, value: string): string {
 }
 
 export function buildScopeIndex(decisions: Decision[]): ScopeIndex {
-  const idx: ScopeIndex = { byKey: new Map(), globs: [], words: [], global: [] };
+  const idx: ScopeIndex = { byKey: new Map(), globs: [], words: [], global: [], active: [] };
   const push = (kind: string, value: string, d: Decision) => {
     const k = indexKey(kind, value);
     const list = idx.byKey.get(k) ?? [];
@@ -43,6 +44,7 @@ export function buildScopeIndex(decisions: Decision[]): ScopeIndex {
   };
   for (const d of decisions) {
     if (!isActive(d)) continue;
+    idx.active.push(d);
     const s: Scope = d.scope ?? {};
     for (const v of s.projects ?? []) push('project', v, d);
     for (const v of s.components ?? []) push('component', v, d);

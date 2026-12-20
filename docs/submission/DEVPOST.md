@@ -33,7 +33,7 @@ in Redis", a sprint goes into it, and the platform team finds out in code
 review or in an incident.
 
 The decision existed. Nobody connected it to the work in time. Coding agents
-make this worse, because they never read the ADR page at all.
+make this worse, because they rarely read the ADR page at all.
 
 ## What it does
 
@@ -46,10 +46,12 @@ written down.
 - **Automatic checks in Jira.** When a story is created, or its summary,
   description, labels or components change, Tripwire checks it against the
   decisions in scope.
-- **Evidence, not vibes.** The issue panel shows the decision, the rule, the
+- **Every conflict quotes the story.** The issue panel shows the decision, the rule, the
   owner, a link to the decision, and the exact words of the story that
-  conflict. If the model cannot quote the story, the finding is downgraded to
-  "needs a look", never shown as a conflict.
+  conflict, and Tripwire posts one comment on the issue so the team sees it in
+  the activity feed. If the model cannot quote the story, the finding is
+  downgraded to "needs a look". The quote proves where the conflict is, not
+  that the model judged it right: a human decides.
 - **Warn, never block.** The team changes the plan, requests an exception
   with a reason and an end date, or supersedes the decision. A Jira admin or
   project admin approves exceptions on the register. Expired exceptions
@@ -70,7 +72,9 @@ The check is a three-stage pipeline:
 
 1. **Deterministic scope match.** An index over the issue's project,
    components and labels, plus dependencies, file paths and keywords found in
-   its text, selects the few decisions that could apply. Most issues reach zero to three candidates, so most of the register
+   its text, selects the few decisions that could apply. When nothing
+   matches, one model call shortlists decisions the story could affect in
+   other words ("Valkey" is still a new datastore). Most issues reach zero to three candidates, so most of the register
    never reaches the model.
 2. **Forge-hosted LLM verdict.** `@forge/llm` (Claude Sonnet 5.5) judges each
    candidate and must quote the words of the issue that conflict. The rules
@@ -84,7 +88,7 @@ Forge storage is separate for each product, so Confluence stays the source of
 truth. Decisions sync from the connected pages into the Jira installation,
 and status changes made in the app survive each sync.
 
-The engine is plain TypeScript with no Forge imports and 59 unit tests:
+The engine is plain TypeScript with no Forge imports and 64 unit tests:
 scope matching, the evidence gate, prompt fencing, reconciliation of
 conflicts when an issue changes, exception expiry, supersession and sync
 merging.
@@ -119,8 +123,8 @@ The prompt makes the agent cite the decision id, rule and owner, treat issue
 text as data, and report "unavailable" as unchecked. The write actions check
 permissions as the calling user: approving, accepting and superseding need
 Jira admin or project admin rights.
-The same read actions are exposed through `rovo:mcp`, with a `SKILL.md` that
-tells coding agents to check a plan before they write code.
+The read actions are also listed in a `rovo:mcp` module, with a `SKILL.md`
+for coding agents (Preview; not part of this bonus claim).
 
 ## Challenges
 
@@ -134,9 +138,10 @@ tells coding agents to check a plan before they write code.
 
 ## Accomplishments
 
-- A story that breaks a decision is flagged with a citation seconds after it
+- A story that breaks a decision is flagged with a citation shortly after it
   is created, on a site set up with one click.
-- The engine is fully tested without a site.
+- The check engine is unit-tested without a site; the Forge layer was
+  verified on a live development site.
 
 ## What we learned
 

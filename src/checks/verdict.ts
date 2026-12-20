@@ -2,6 +2,19 @@ import type { VerdictResult } from '../decisions/model';
 
 export const UNAVAILABLE: VerdictResult = { verdict: 'unclear', quote: '', confidence: 'low', unavailable: true };
 
+/** Ids from a shortlist reply that name a known decision; anything unreadable is an empty list. */
+export function parseShortlist(raw: string, known: string[]): string[] {
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  try {
+    const ids = (JSON.parse(m[0]) as { ids?: unknown }).ids;
+    const valid = new Set(known);
+    return Array.isArray(ids) ? ids.map((x) => String(x).toUpperCase()).filter((x) => valid.has(x)) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Parse the judge model's JSON reply; anything unreadable counts as unavailable. */
 export function parseVerdict(raw: string): VerdictResult {
   const start = raw.indexOf('{');

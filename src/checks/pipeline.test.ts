@@ -106,4 +106,24 @@ describe('pipeline', () => {
     expect(peak).toBe(JUDGE_CONCURRENCY);
     expect(out.checks.map((c) => c.decision.id)).toEqual(many.map((d) => d.id));
   });
+
+  it('asks the model for a shortlist when no scope key matches, and judges only known ids', async () => {
+    const seen: string[] = [];
+    const routed: VerdictLLM = {
+      shortlist: async () => ['DEC-9', 'DEC-404'],
+      judge: async (_c, d) => {
+        seen.push(d.id);
+        return { verdict: 'conflicts', quote: 'Valkey cluster', confidence: 'high' };
+      },
+    };
+    const out = await runCheck(change({ text: 'Stand up a Valkey cluster for sessions' }), buildScopeIndex([DEC9]), routed);
+    expect(seen).toEqual(['DEC-9']);
+    expect(summarizeOutcome(out).status).toBe('conflicts');
+  });
+
+  it('stays no-applicable-decisions when the shortlist is empty', async () => {
+    const routed: VerdictLLM = { shortlist: async () => [], judge: async () => ({ verdict: 'complies', quote: '', confidence: 'high' }) };
+    const out = await runCheck(change({ text: 'rename a button' }), buildScopeIndex([DEC9]), routed);
+    expect(out.status).toBe('no-applicable-decisions');
+  });
 });

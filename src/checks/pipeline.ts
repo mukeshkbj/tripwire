@@ -5,8 +5,13 @@ import { applyEvidenceGate } from './evidenceGate';
 /** Parallel model calls per check; keeps a busy register under Forge LLM rate limits. */
 export const JUDGE_CONCURRENCY = 3;
 
+/** Most decisions the semantic fallback may hand to the judge. */
+export const SHORTLIST_MAX = 3;
+
 export interface VerdictLLM {
   judge(change: ChangeSummary, decision: Decision): Promise<VerdictResult>;
+  /** Ids of decisions that could apply when no scope key matched (synonyms, other wording). */
+  shortlist?(change: ChangeSummary, decisions: Decision[]): Promise<string[]>;
 }
 
 export interface DecisionCheck {
@@ -24,7 +29,11 @@ export async function runCheck(
   index: ScopeIndex,
   llm: VerdictLLM
 ): Promise<CheckOutcome> {
-  const candidates = candidateDecisions(index, change);
+  let candidates = candidateDecisions(index, change);
+  if (candidates.length === 0 && llm.shortlist && index.active.length > 0) {
+    const ids = new Set(await llm.shortlist(change, index.active));
+    candidates = index.active.filter((d) => ids.has(d.id)).slice(0, SHORTLIST_MAX);
+  }
   if (candidates.length === 0) return { status: 'no-applicable-decisions', checks: [] };
   const checks: DecisionCheck[] = new Array(candidates.length);
   let next = 0;

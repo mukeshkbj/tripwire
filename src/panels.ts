@@ -74,14 +74,14 @@ async function governed<T>(req: Req, fn: () => Promise<T>) {
 register.define('getRegister', registerView);
 
 register.define('syncNow', async (req: Req) => {
-  await syncDecisions();
+  await syncDecisions(true);
   return registerView(req);
 });
 
 async function connect(req: Req, pageId: string) {
   const state = await store.getSyncState();
   await store.saveSyncState({ ...state, pageIds: [...new Set([...state.pageIds, pageId])] });
-  await syncDecisions();
+  await syncDecisions(true);
   return registerView(req);
 }
 
@@ -99,7 +99,7 @@ register.define('removeSource', (req: Req) =>
     const id = text(req.payload.pageId);
     const state = await store.getSyncState();
     await store.saveSyncState({ ...state, pageIds: state.pageIds.filter((p) => p !== id) });
-    await syncDecisions();
+    await syncDecisions(true);
     return registerView(req);
   })
 );

@@ -3,6 +3,7 @@ import { reconcileConflicts } from './checks/reconcile';
 import type { ChangeSummary, Conflict } from './decisions/model';
 import { buildScopeIndex } from './decisions/scopeIndex';
 import { forgeLlm } from './forgeLlm';
+import { commentOnIssue } from './api';
 import * as store from './store';
 import { currentDecisions } from './sync';
 
@@ -24,6 +25,17 @@ export interface CheckReport {
   checkedDecisionIds: string[];
   unavailableDecisionIds: string[];
   findings: CheckFinding[];
+}
+
+/** The one comment Tripwire posts when a conflict first opens on an issue. */
+export function conflictComment(f: CheckFinding): string[] {
+  return [
+    `Tripwire: this issue may conflict with ${f.decisionId} "${f.title}" (owner: ${f.owner}).`,
+    `Rule: ${f.rule}`,
+    `Evidence in this issue: "${f.evidence}"`,
+    ...(f.link ? [`Decision: ${f.link}`] : []),
+    'Open the Tripwire panel on this issue to request an exception, or change the plan and check again. Tripwire warns and never blocks.',
+  ];
 }
 
 export const conflictId = (decisionId: string, targetId: string) => `tw-${decisionId}-${targetId}`;
@@ -79,7 +91,15 @@ export async function checkChange(change: ChangeSummary, record: boolean): Promi
     status: 'open',
   }));
   const existing = (await store.listConflicts()).filter((c) => c.targetId === change.targetId);
-  await Promise.all(reconcileConflicts(existing, findings, report.unavailableDecisionIds).map(store.saveConflict));
+  const writes = reconcileConflicts(existing, findings, report.unavailableDecisionIds);
+  await Promise.all(writes.map(store.saveConflict));
+  if (change.targetType === 'issue') {
+    const isNew = (c: Conflict) => c.status === 'open' && c.verdict === 'conflicts' && !existing.some((e) => e.id === c.id);
+    for (const c of writes.filter(isNew)) {
+      const f = report.findings.find((x) => x.decisionId === c.decisionId)!;
+      await commentOnIssue(change.targetId, conflictComment(f)).catch((e) => console.warn(`tripwire: comment failed: ${e}`));
+    }
+  }
   await store.saveCheckRun({
     targetId: change.targetId,
     at: report.checkedAt,

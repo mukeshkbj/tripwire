@@ -14,7 +14,7 @@ March.
 
 Now it is October. A product manager writes a story: cache payment lookups in
 Redis. Nobody remembers DEC-9. The sprint starts, and platform finds out in
-code review, or in an incident. Coding agents make this worse: they never read
+code review, or in an incident. Coding agents make this worse: they rarely read
 the ADR page at all.
 
 Tripwire connects recorded decisions to new work, at the moment the work is
@@ -57,8 +57,8 @@ Screen: Request an exception on the Redis story; then the Conflicts tab;
 Approve; back to the story.
 
 "Tripwire warns, it never blocks. The team can change the plan, or ask for an
-exception. I give a reason and an end date. The owner sees the request on the
-register and approves it. The story now shows an approved exception until that
+exception. I give a reason and an end date. A project admin sees the request
+on the register and approves it. The story now shows an approved exception until that
 date. When the date passes, the daily rescan reopens the conflict."
 
 ## 2:50 to 3:50: the Rovo agent (bonus)

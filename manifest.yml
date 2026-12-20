@@ -28,12 +28,10 @@ modules:
       name: Check a plan against decisions
       function: check-fn
       actionVerb: GET
-      description: |
-        Check whether a planned change conflicts with the team's recorded decisions.
-        Use before starting work that adds a dependency, datastore, service, or touches a
-        governed area. Returns a verdict (conflicts, unclear, unavailable, clear or
-        no-applicable-decisions) and, per finding, the decision id, rule, owner, link and
-        the exact words of the plan that triggered it. Does not record anything.
+      description: >-
+        Check a planned change against the team's recorded decisions before work starts.
+        Returns a verdict and, per finding, the decision id, rule, owner, link and the
+        words of the plan that triggered it. Records nothing.
       inputs:
         description:
           title: Planned change
@@ -66,10 +64,9 @@ modules:
       name: Get conflicts
       function: get-conflicts-fn
       actionVerb: GET
-      description: |
+      description: >-
         List conflicts between Jira issues and decisions, with evidence, status and any
-        exception request. Without a status, returns open and excepted conflicts. With an
-        issue key, also returns the issue's last check (time, verdict, decisions in scope).
+        exception request. With an issue key, also returns the issue's last check.
       inputs:
         status:
           title: Status
@@ -85,10 +82,9 @@ modules:
       name: Request an exception
       function: request-exception-fn
       actionVerb: CREATE
-      description: |
-        Ask for an exception to an open conflict. Records the reason, an optional end
-        date and the requesting user. A Jira admin or project admin approves it on the
-        Tripwire Decisions project page or with approve-exception.
+      description: >-
+        Ask for an exception to an open conflict, with a reason and an optional end date.
+        A Jira admin or project admin approves it.
       inputs:
         conflictId:
           title: Conflict id
@@ -219,7 +215,6 @@ modules:
       handler: index.rovoSupersedeDecision
     - key: on-issue-event
       handler: index.onIssueEvent
-      timeoutSeconds: 120
     - key: rescan
       handler: index.rescan
       timeoutSeconds: 900
@@ -241,6 +236,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
     - read:jira-user
     - read:page:confluence
     - read:space:confluence

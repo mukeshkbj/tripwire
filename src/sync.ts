@@ -21,8 +21,8 @@ export interface SyncReport {
   syncedAt: string;
 }
 
-async function readPage(id: string, out: Decision[], problems: string[]): Promise<PageReport> {
-  const page = await fetchPage(id);
+async function readPage(id: string, out: Decision[], problems: string[], asUser: boolean): Promise<PageReport> {
+  const page = await fetchPage(id, asUser);
   let count = 0;
   for (const input of extractDecisionParams(page.adf)) {
     try {
@@ -35,15 +35,19 @@ async function readPage(id: string, out: Decision[], problems: string[]): Promis
   return { id, title: page.title, url: page.url, decisions: count };
 }
 
-/** Pull decision macros from the connected Confluence pages into this installation's store. */
-export async function syncDecisions(): Promise<SyncReport> {
+/**
+ * Pull decision macros from the connected Confluence pages into this
+ * installation's store. `asUser` reads with the signed-in user's access
+ * (resolvers); triggers read as the app.
+ */
+export async function syncDecisions(asUser = false): Promise<SyncReport> {
   const state = await store.getSyncState();
   const ingested: Decision[] = [];
   const problems: string[] = [];
   const pages: PageReport[] = [];
   for (const id of state.pageIds) {
     try {
-      pages.push(await readPage(id, ingested, problems));
+      pages.push(await readPage(id, ingested, problems, asUser));
     } catch (e) {
       pages.push({ id, error: e instanceof Error ? e.message : String(e) });
     }

@@ -75,7 +75,7 @@ function ExceptionForm({ conflictId, onDone }: { conflictId: string; onDone: () 
       {error && <Text color="color.text.danger">{error}</Text>}
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={!reason.trim() || saving} onClick={submit}>
-          Send to decision owner
+          Request exception
         </Button>
         <Button appearance="subtle" onClick={onDone}>
           Cancel
@@ -130,7 +130,7 @@ function ConflictCard({ c, onChange }: { c: ConflictView; onChange: () => void }
         )}
         {pending && (
           <Text size="small">
-            Exception requested{c.exception?.expiry ? ` until ${c.exception.expiry}` : ''}. Waiting for {c.owner}.
+            Exception requested{c.exception?.expiry ? ` until ${c.exception.expiry}` : ''}. A project admin approves it on the Tripwire Decisions page.
           </Text>
         )}
         {c.status === 'open' && !pending && !asking && (

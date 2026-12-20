@@ -28,6 +28,21 @@ export async function canGovern(projectKey?: string): Promise<boolean> {
   return Object.values(body.permissions ?? {}).some((p) => p.havePermission);
 }
 
+/** Post a plain-text comment on an issue as the app. */
+export async function commentOnIssue(key: string, paragraphs: string[]): Promise<void> {
+  const body = {
+    type: 'doc',
+    version: 1,
+    content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+  };
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${key}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ body }),
+  });
+  await json(res, `comment on ${key}`);
+}
+
 /** True when the calling user can see the issue. */
 export async function userCanSeeIssue(key: string): Promise<boolean> {
   const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`);
@@ -54,8 +69,10 @@ interface PageResponse {
   _links?: { base?: string; webui?: string };
 }
 
-export async function fetchPage(id: string): Promise<DecisionPage> {
-  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=atlas_doc_format`);
+/** Read a page as the app, or as the signed-in user where one exists (resolvers), so sync works before the app has space access. */
+export async function fetchPage(id: string, asUser = false): Promise<DecisionPage> {
+  const client = asUser ? api.asUser() : api.asApp();
+  const res = await client.requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=atlas_doc_format`);
   const page = await json<PageResponse>(res, `read Confluence page ${id}`);
   return {
     id,
