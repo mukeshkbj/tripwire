@@ -1,6 +1,7 @@
 # Video script (target 3:00, limit 4:30)
 
-Record at 1920x1080 in a browser at 110% zoom. Narration is in quotes.
+Record at 1920x1080 in a browser at 110% zoom. Upload to YouTube as a public
+video under 5 minutes. Narration is in quotes.
 
 Before recording:
 
@@ -64,8 +65,7 @@ Ask: `Is it OK to add Redis to the payments service?`
 
 "Developers can ask the Tripwire agent in Rovo before they write the story. It
 runs the same check, cites DEC-9, the rule and the owner, and lists the
-options. Its read tools are also exposed over MCP, so coding agents can check a
-plan before they write code."
+options."
 
 ## 2:45 to 3:00: close
 

@@ -149,18 +149,26 @@ export const rovoListDecisions = async (p: Payload) => ({
   decisions: await decisionsWithCounts(text(p.status) || undefined),
 });
 
+/** Keeps only conflicts on issues the calling user can open. */
+async function visibleToCaller<T extends { targetType: string; targetId: string }>(conflicts: T[]): Promise<T[]> {
+  const keys = [...new Set(conflicts.filter((c) => c.targetType === 'issue').map((c) => c.targetId))];
+  const allowed = new Set<string>();
+  await Promise.all(keys.map(async (k) => (await userCanSeeIssue(k)) && allowed.add(k)));
+  return conflicts.filter((c) => c.targetType === 'issue' && allowed.has(c.targetId));
+}
+
 export async function rovoGetDecision(p: Payload) {
   const id = normalizeId(p.id);
   const decision = (await decisionsWithCounts()).find((d) => d.id === id);
   if (!decision) return fail(`decision not found: ${id}`);
-  return { decision, conflicts: await conflictsView({ decisionId: id }) };
+  return { decision, conflicts: await visibleToCaller(await conflictsView({ decisionId: id })) };
 }
 
 export async function rovoGetConflicts(p: Payload) {
   const targetId = text(p.targetId).toUpperCase() || undefined;
   if (targetId && !(await userCanSeeIssue(targetId))) return fail(`you cannot see ${targetId}`);
   const conflicts = await conflictsView({ status: text(p.status) || undefined, targetId });
-  if (!targetId) return { conflicts };
+  if (!targetId) return { conflicts: await visibleToCaller(conflicts) };
   const run = await store.getCheckRun(targetId);
   return {
     issue: targetId,

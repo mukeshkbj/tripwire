@@ -85,6 +85,9 @@ has no connected pages or conflicts.
 - Panel resolvers take the issue and project from the Forge context, not
   from the request. Changes to the register need Jira admin or project admin
   permission, checked as the user.
+- The Rovo read actions that list conflicts (`get-conflicts`, `get-decision`)
+  return only conflicts on issues the calling user can open, checked as the
+  user. The register page lists the conflicts of its own project.
 - Reads use `asApp` so triggers can run. The sample page is created with
   `asUser`, so it lands only in a space the clicking user can edit.
 - Warn, never block: Tripwire posts one comment on an issue when a conflict

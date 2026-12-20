@@ -28,7 +28,9 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
    more decision pages, or creates a sample register in one click.
 3. **Check.** When an issue is created or its summary, description, labels or
    components change, Tripwire:
-   - finds the decisions whose scope matches (deterministic index, no AI).
+   - finds the decisions whose scope matches (deterministic index). When none
+     match, one model call shortlists decisions the issue could affect in other
+     words.
      Projects, components and labels come from the issue fields; dependencies,
      file paths and keywords are matched in the issue text;
    - asks the Forge-hosted Claude model to judge each candidate, quoting the

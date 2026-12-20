@@ -14,14 +14,16 @@ Apps for Software Teams
 
 ## Bonus prize
 
-Best use of Rovo Agents (rovo:agent with actions).
+The Rovo agent bonus prize (rovo:agent with eight actions). Check the exact
+prize name on the Devpost rules page before submitting.
 
 ## Links
 
 - Video: `[VIDEO_URL]`
 - Repository: `https://github.com/mukeshkbj/tripwire`
 - Installation link: [install Tripwire](https://developer.atlassian.com/console/install/cd624c65-7f9e-4d39-9325-457be1b51633?signature=AYABeLQ0pKltYb190C6MoFwqq3QAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBcI1oNJdrvRIPmEky71%2F8owAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJm2HdOhk%2Flo6hVdFAIBEIA7tC3gxtOK3MIfdjS9BlRTw%2BfGDLFKf5NmTTZOW4aIxhE5UN%2FghFD05ZkVssIdgc65oQtFW0jkX32NQZ4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE6L4vNoS88e62ve8u2Zy6mAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM%2B2MCZEwoRFpqFzNqAgEQgDu90H0OwAWkqYfJGIqUZfFrII8YMnHyEUPCUp4kUDgJlnj%2BRUmCDAbRSdmMT921Ud5ZqikwIrID1i6hlQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAbpdFj6HRvkjtS859SF%2FYPIAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzCumwWmtNrSHo6My4CARCAO0XEQY%2Bcm5PDq4vLAExf%2BuNbgflDFWhlWq5wmTELPoFV73ZDvX3iOSKIciplG9ivieovtVEzOHWBTGQnAgAAAAAMAAAQAAAAAAAAAAAAAAAAAP9N3sX0K%2Frf5Segl8zgxuj%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKUH6VCg9oufIXJccccGXN6ucwzWusfYPTneBqy2mWtGI2cI3EbAdJurUXRpWT7bFIVdpOrvxUu7ZuRIdABUxVKEgc%3D&product=jira&product=confluence)
-- Test guide: `docs/submission/TESTING.md` in the repository
+- Test guide: paste the steps from `docs/submission/TESTING.md` into the
+  Devpost testing instructions field.
 
 ## Inspiration
 
@@ -74,8 +76,8 @@ The check is a three-stage pipeline:
    components and labels, plus dependencies, file paths and keywords found in
    its text, selects the few decisions that could apply. When nothing
    matches, one model call shortlists decisions the story could affect in
-   other words ("Valkey" is still a new datastore). Most issues reach zero to three candidates, so most of the register
-   never reaches the model.
+   other words ("Valkey" is still a new datastore). In the sample register a story reaches zero to three
+   candidates, so most decisions never reach the model.
 2. **Forge-hosted LLM verdict.** `@forge/llm` (Claude Sonnet 5.5) judges each
    candidate and must quote the words of the issue that conflict. The rules
    sit in the system message, and the issue text is fenced as untrusted
@@ -88,7 +90,7 @@ Forge storage is separate for each product, so Confluence stays the source of
 truth. Decisions sync from the connected pages into the Jira installation,
 and status changes made in the app survive each sync.
 
-The engine is plain TypeScript with no Forge imports and 64 unit tests:
+The engine is plain TypeScript with no Forge imports and 66 unit tests:
 scope matching, the evidence gate, prompt fencing, reconciliation of
 conflicts when an issue changes, exception expiry, supersession and sync
 merging.
@@ -103,7 +105,7 @@ merging.
 - No egress: the model is Forge-hosted, and data stays in Forge storage. The
   app keeps the Runs on Atlassian status.
 
-## Bonus: Best use of Rovo Agents
+## Bonus: Rovo agent
 
 The Tripwire agent is the conversational side of the guardrail. Its eight
 actions call the same services as the issue panel and the register:
@@ -121,8 +123,10 @@ actions call the same services as the issue panel and the register:
 
 The prompt makes the agent cite the decision id, rule and owner, treat issue
 text as data, and report "unavailable" as unchecked. The write actions check
-permissions as the calling user: approving, accepting and superseding need
-Jira admin or project admin rights.
+permissions as the calling user: approving an exception needs Jira admin or project
+admin rights on the issue's project. Accepting and superseding decisions through
+Rovo need Jira admin rights. The read actions return only conflicts on issues
+the caller can open.
 The read actions are also listed in a `rovo:mcp` module, with a `SKILL.md`
 for coding agents (Preview; not part of this bonus claim).
 
@@ -141,7 +145,9 @@ for coding agents (Preview; not part of this bonus claim).
 - A story that breaks a decision is flagged with a citation shortly after it
   is created, on a site set up with one click.
 - The check engine is unit-tested without a site; the Forge layer was
-  verified on a live development site.
+  verified on a live development site: the register, the issue trigger and
+  comment, the exception flow and the Rovo agent's read answers. Exception
+  expiry and the Rovo write actions are covered by unit tests only.
 
 ## What we learned
 

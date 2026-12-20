@@ -91,7 +91,7 @@ shows both development installs up to date.
 ## Remaining (need the user)
 
 1. Record the video (docs/submission/VIDEO_SCRIPT.md), upload it to YouTube
-   or Vimeo, and put the URL in DEVPOST.md in place of [VIDEO_URL].
+   (public), and put the URL in DEVPOST.md in place of [VIDEO_URL].
 2. Submit on Devpost from the user's account, using DEVPOST.md.
 3. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
 

@@ -15,7 +15,7 @@ Evidence:
 - One Forge app across Jira, Confluence and Rovo: a project page, an issue
   panel, a Confluence macro with a configuration form, an issue trigger, a
   daily scheduled rescan, 8 Rovo actions, a Rovo agent and an MCP server.
-- The engine is plain TypeScript with 64 unit tests. `npm audit` reports 0
+- The engine is plain TypeScript with 66 unit tests. `npm audit` reports 0
   findings.
 - The check is tested live: a new Redis story got a DEC-9 conflict and an
   automatic Jira comment within 30 seconds. A README story got no comment and
@@ -87,13 +87,13 @@ Evidence:
 
 Risks:
 
-- The video, the installation link and the public repo do not exist yet.
-- The README has no screenshots.
+- The video is not recorded yet. The installation link, the public repo and the
+  README screenshots exist.
 
 ## Highest-value work left
 
 1. Record the video (VIDEO_SCRIPT.md).
-2. Production deploy, installation link and public repo, after the user's
-   approval (DEPLOY_CHECKLIST.md).
-3. Add 3 screenshots to the README: the register, the panel with the DEC-9
-   conflict, and the Rovo answer.
+2. Install from the production link on a clean site and run TESTING.md once,
+   then record from that install.
+3. Confirm the criteria names and the bonus prize wording on the Devpost rules
+   page.
