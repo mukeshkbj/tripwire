@@ -1,7 +1,7 @@
 import Resolver from '@forge/resolver';
 import { getAppContext } from '@forge/api';
 import { canGovern, createPage, fetchIssue, listSpaces, userCanReadPage } from './api';
-import { acceptDecision, approveException, conflictsView, decisionsWithCounts, requestException } from './actions';
+import { acceptDecision, approveException, conflictsView, decisionsWithCounts, requestException, visibleToCaller } from './actions';
 import { checkChange } from './checkAndRecord';
 import { parsePageRef } from './confluence/pageRef';
 import { summarizeIssue } from './normalize';
@@ -58,16 +58,18 @@ const projectKey = (req: Req) => req.context.extension?.project?.key;
 
 async function registerView(req: Req) {
   const decisions = await decisionsWithCounts();
-  const [conflicts, sync, canEdit] = await Promise.all([
-    conflictsView({ projectKey: projectKey(req) }),
+  const [conflicts, sync, canEdit, canApprove] = await Promise.all([
+    conflictsView({ projectKey: projectKey(req) }).then(visibleToCaller),
     store.getSyncState(),
+    canGovern(),
     canGovern(projectKey(req)),
   ]);
-  return { decisions, conflicts, sync, canEdit };
+  return { decisions, conflicts, sync, canEdit, canApprove };
 }
 
-async function governed<T>(req: Req, fn: () => Promise<T>) {
-  if (!(await canGovern(projectKey(req)))) return NOT_ALLOWED;
+/** The register is shared by every project, so changing it needs Jira admin. */
+async function governed<T>(fn: () => Promise<T>) {
+  if (!(await canGovern())) return NOT_ALLOWED;
   return fn();
 }
 
@@ -86,7 +88,7 @@ async function connect(req: Req, pageId: string) {
 }
 
 register.define('addSource', (req: Req) =>
-  governed(req, async () => {
+  governed(async () => {
     const id = parsePageRef(text(req.payload.ref));
     if (!id) return { error: 'Paste a Confluence page link or page id.' };
     if (!(await userCanReadPage(id))) return { error: 'You cannot view that page, or it does not exist.' };
@@ -95,7 +97,7 @@ register.define('addSource', (req: Req) =>
 );
 
 register.define('removeSource', (req: Req) =>
-  governed(req, async () => {
+  governed(async () => {
     const id = text(req.payload.pageId);
     const state = await store.getSyncState();
     await store.saveSyncState({ ...state, pageIds: state.pageIds.filter((p) => p !== id) });
@@ -107,7 +109,7 @@ register.define('removeSource', (req: Req) =>
 register.define('listSpaces', async () => ({ spaces: await listSpaces() }));
 
 register.define('createSamplePage', (req: Req) =>
-  governed(req, async () => {
+  governed(async () => {
     const spaceId = text(req.payload.spaceId);
     if (!spaceId) return { error: 'Pick a Confluence space.' };
     const app = getAppContext();
@@ -126,7 +128,7 @@ register.define('approveException', async (req: Req) =>
   approveException(text(req.payload.conflictId), req.context.accountId ?? 'unknown')
 );
 
-register.define('acceptDecision', async (req: Req) => acceptDecision(text(req.payload.id), projectKey(req)));
+register.define('acceptDecision', async (req: Req) => acceptDecision(text(req.payload.id)));
 
 export const issuePanelHandler = panel.getDefinitions();
 export const registerHandler = register.getDefinitions();

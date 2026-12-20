@@ -41,6 +41,7 @@ interface RegisterData {
   conflicts: ConflictView[];
   sync: { pageIds: string[]; lastSyncAt?: string; lastError?: string };
   canEdit: boolean;
+  canApprove: boolean;
   error?: string;
 }
 
@@ -236,7 +237,7 @@ function ConflictsTable({ data, onApprove }: { data: RegisterData; onApprove: (i
                       Ends {c.exception.expiry}
                     </Text>
                   )}
-                  {pending && data.canEdit && (
+                  {pending && data.canApprove && (
                     <Inline>
                       <Button appearance="primary" onClick={() => onApprove(c.id)}>
                         Approve

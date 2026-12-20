@@ -15,7 +15,7 @@ Evidence:
 - One Forge app across Jira, Confluence and Rovo: a project page, an issue
   panel, a Confluence macro with a configuration form, an issue trigger, a
   daily scheduled rescan, 8 Rovo actions, a Rovo agent and an MCP server.
-- The engine is plain TypeScript with 66 unit tests. `npm audit` reports 0
+- The engine is plain TypeScript with 70 unit tests. `npm audit` reports 0
   findings.
 - The check is tested live: a new Redis story got a DEC-9 conflict and an
   automatic Jira comment within 30 seconds. A README story got no comment and

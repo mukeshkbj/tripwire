@@ -46,8 +46,9 @@ installation cannot read what the Confluence installation stores. Tripwire
 therefore treats Confluence pages as the source of truth and syncs them into
 whichever installation needs them (`src/sync.ts`):
 
-- Pages come from the list connected on the project page. Only Jira admins
-  and project admins change the list, and only with pages they can view.
+- Pages come from the list connected on the project page. The register is
+  shared by every project, so only Jira admins change the list, and only with
+  pages they can view.
 - If two pages define the same id, the first connected page wins and the
   register shows a warning.
 - Each sync re-reads the pages. `mergeIngested` keeps status changes made in
@@ -83,8 +84,10 @@ has no connected pages or conflicts.
   could talk the model out of a conflict: Tripwire is an advisory check, not
   a control.
 - Panel resolvers take the issue and project from the Forge context, not
-  from the request. Changes to the register need Jira admin or project admin
-  permission, checked as the user.
+  from the request. Changes to the register (pages, accepting and superseding
+  decisions) need Jira admin permission, checked as the user. Approving an
+  exception needs Jira admin or admin of the issue's project. The register
+  lists only conflicts on issues the viewer can open.
 - The Rovo read actions that list conflicts (`get-conflicts`, `get-decision`)
   return only conflicts on issues the calling user can open, checked as the
   user. The register page lists the conflicts of its own project.

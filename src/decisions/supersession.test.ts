@@ -36,5 +36,6 @@ describe('supersede', () => {
     expect(() => supersede([dec('DEC-9')], [], 'DEC-1', next)).toThrow('not found');
     expect(() => supersede([dec('DEC-9')], [], 'DEC-9', { ...next, id: 'DEC-9' })).toThrow('new id');
     expect(() => supersede([dec('DEC-9'), dec('DEC-14')], [], 'DEC-9', next)).toThrow('already exists');
+    expect(() => supersede([dec('DEC-9')], [], 'DEC-9', { ...next, id: 'dec 14; drop' })).toThrow('not a valid decision id');
   });
 });

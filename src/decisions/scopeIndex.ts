@@ -3,7 +3,7 @@ import type { ChangeSummary, Decision, Scope } from './model';
 function globToRegExp(glob: string): RegExp {
   const parts = glob.split('**');
   const escaped = parts.map((p) =>
-    p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
+    p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
   );
   return new RegExp(`^${escaped.join('.*')}$`);
 }

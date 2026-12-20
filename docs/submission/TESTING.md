@@ -6,8 +6,8 @@ minutes. Every step uses demo data only.
 ## What you need
 
 - An Atlassian Cloud site with Jira and Confluence, where you are a site admin.
-  Changing the register and approving exceptions need Jira admin or project
-  admin rights.
+  Changing the register needs Jira admin rights. Approving exceptions needs
+  Jira admin or project admin rights.
 - Rovo on the site, for step 6 only.
 - The installation link from the Devpost entry: [install Tripwire](https://developer.atlassian.com/console/install/cd624c65-7f9e-4d39-9325-457be1b51633?signature=AYABeLQ0pKltYb190C6MoFwqq3QAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBcI1oNJdrvRIPmEky71%2F8owAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJm2HdOhk%2Flo6hVdFAIBEIA7tC3gxtOK3MIfdjS9BlRTw%2BfGDLFKf5NmTTZOW4aIxhE5UN%2FghFD05ZkVssIdgc65oQtFW0jkX32NQZ4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE6L4vNoS88e62ve8u2Zy6mAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM%2B2MCZEwoRFpqFzNqAgEQgDu90H0OwAWkqYfJGIqUZfFrII8YMnHyEUPCUp4kUDgJlnj%2BRUmCDAbRSdmMT921Ud5ZqikwIrID1i6hlQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAbpdFj6HRvkjtS859SF%2FYPIAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzCumwWmtNrSHo6My4CARCAO0XEQY%2Bcm5PDq4vLAExf%2BuNbgflDFWhlWq5wmTELPoFV73ZDvX3iOSKIciplG9ivieovtVEzOHWBTGQnAgAAAAAMAAAQAAAAAAAAAAAAAAAAAP9N3sX0K%2Frf5Segl8zgxuj%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKUH6VCg9oufIXJccccGXN6ucwzWusfYPTneBqy2mWtGI2cI3EbAdJurUXRpWT7bFIVdpOrvxUu7ZuRIdABUxVKEgc%3D&product=jira&product=confluence)
 
@@ -72,8 +72,9 @@ covers it.
 3. Reload the story. The panel header says **Covered by an exception** and the
    card says **Exception approved**.
 
-To see the conflict resolve instead, edit the story description so it no
-longer mentions Redis, then click **Check again**.
+To see a conflict resolve instead, create another story like the one in step
+4. Edit its summary and description so neither mentions Redis, then click
+**Check again**.
 
 ## 6. Ask the Rovo agent
 

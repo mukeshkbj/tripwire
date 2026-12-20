@@ -42,6 +42,12 @@ describe('scopeIndex', () => {
     expect(candidateDecisions(idx, change({ filePaths: ['services/web/app.ts'] }))).toEqual([]);
   });
 
+  it('treats ? in a glob as a literal character', () => {
+    const idx = buildScopeIndex([decision('DEC-12', { fileGlobs: ['docs/what?.md'] })]);
+    expect(candidateDecisions(idx, change({ filePaths: ['docs/what?.md'] })).map((d) => d.id)).toEqual(['DEC-12']);
+    expect(candidateDecisions(idx, change({ filePaths: ['docs/wha.md'] }))).toEqual([]);
+  });
+
   it('matches keywords in the change text case-insensitively', () => {
     const idx = buildScopeIndex([decision('DEC-7', { keywords: ['PII', 'datastore'] })]);
     expect(candidateDecisions(idx, change({ text: 'add a new DataStore for caching' })).map((d) => d.id)).toEqual(['DEC-7']);

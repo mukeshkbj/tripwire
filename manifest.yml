@@ -215,6 +215,7 @@ modules:
       handler: index.rovoSupersedeDecision
     - key: on-issue-event
       handler: index.onIssueEvent
+      timeoutSeconds: 120
     - key: rescan
       handler: index.rescan
       timeoutSeconds: 900

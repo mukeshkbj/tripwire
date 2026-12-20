@@ -126,4 +126,11 @@ describe('pipeline', () => {
     const out = await runCheck(change({ text: 'rename a button' }), buildScopeIndex([DEC9]), routed);
     expect(out.status).toBe('no-applicable-decisions');
   });
+
+  it('reports every decision unjudged when the shortlist call fails, so open conflicts stay open', async () => {
+    const routed: VerdictLLM = { shortlist: async () => null, judge: async () => ({ verdict: 'complies', quote: '', confidence: 'high' }) };
+    const summary = summarizeOutcome(await runCheck(change({ text: 'rename a button' }), buildScopeIndex([DEC9]), routed));
+    expect(summary.status).toBe('unavailable');
+    expect(summary.unjudgedDecisionIds).toEqual(['DEC-9']);
+  });
 });

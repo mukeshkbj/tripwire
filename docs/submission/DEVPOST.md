@@ -90,7 +90,7 @@ Forge storage is separate for each product, so Confluence stays the source of
 truth. Decisions sync from the connected pages into the Jira installation,
 and status changes made in the app survive each sync.
 
-The engine is plain TypeScript with no Forge imports and 66 unit tests:
+The engine is plain TypeScript with no Forge imports and 70 unit tests:
 scope matching, the evidence gate, prompt fencing, reconciliation of
 conflicts when an issue changes, exception expiry, supersession and sync
 merging.

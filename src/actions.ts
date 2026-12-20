@@ -78,6 +78,8 @@ export async function requestException(conflictId: string, reason: string, expir
   if (conflict.status !== 'open') return fail(`conflict ${conflictId} is ${conflict.status}, not open`);
   if (!(await userCanSeeIssue(conflict.targetId))) return fail(`you cannot see ${conflict.targetId}`);
   if (!reason) return fail('A reason is required.');
+  const prior = await store.getException(conflictId);
+  if (prior && !prior.approver) return fail(`an exception for ${conflictId} is already waiting for approval`);
   const expiryError = checkExpiry(expiry, today());
   if (expiryError) return fail(expiryError);
   await store.saveException({ conflictId, reason: reason.slice(0, 500), requestedBy, expiry: expiry || undefined });
@@ -89,6 +91,8 @@ export async function approveException(conflictId: string, approver: string) {
   if (!conflict) return fail(`conflict not found: ${conflictId}`);
   if (conflict.status !== 'open') return fail(`conflict ${conflictId} is ${conflict.status}, not open`);
   if (!exception) return fail(`no exception request for ${conflictId}`);
+  if (exception.approver) return fail(`the exception for ${conflictId} is already approved`);
+  if (exception.expiry && exception.expiry < today()) return fail(`the exception request for ${conflictId} has already ended`);
   if (!(await canGovern(projectOf(conflict.targetId)))) return fail(NOT_ALLOWED);
   const excepted: Conflict = { ...conflict, status: 'excepted', resolvedBy: approver };
   await store.saveConflict(excepted);
@@ -96,20 +100,20 @@ export async function approveException(conflictId: string, approver: string) {
   return { status: 'excepted', conflictId, expiry: exception.expiry ?? null };
 }
 
-export async function acceptDecision(rawId: string, projectKey?: string) {
+export async function acceptDecision(rawId: string) {
   const id = normalizeId(rawId);
   const d = await store.getDecision(id);
   if (!d) return fail(`decision not found: ${id}`);
   if (d.status !== 'proposed') return fail(`${id} is ${d.status}; only proposed decisions can be accepted`);
-  if (!(await canGovern(projectKey))) return fail(NOT_ALLOWED);
+  if (!(await canGovern())) return fail(NOT_ALLOWED);
   await store.setStatusOverride(id, { status: 'accepted', pageStatus: d.origin === 'app' ? undefined : d.status });
   const updated = { ...d, status: 'accepted' as const };
   await store.saveDecision(updated);
   return { decision: updated };
 }
 
-export async function supersedeDecision(input: Payload, projectKey?: string) {
-  if (!(await canGovern(projectKey))) return fail(NOT_ALLOWED);
+export async function supersedeDecision(input: Payload) {
+  if (!(await canGovern())) return fail(NOT_ALLOWED);
   const decisionId = normalizeId(input.decisionId);
   const replacement = {
     id: normalizeId(input.replacementId),
@@ -150,7 +154,7 @@ export const rovoListDecisions = async (p: Payload) => ({
 });
 
 /** Keeps only conflicts on issues the calling user can open. */
-async function visibleToCaller<T extends { targetType: string; targetId: string }>(conflicts: T[]): Promise<T[]> {
+export async function visibleToCaller<T extends { targetType: string; targetId: string }>(conflicts: T[]): Promise<T[]> {
   const keys = [...new Set(conflicts.filter((c) => c.targetType === 'issue').map((c) => c.targetId))];
   const allowed = new Set<string>();
   await Promise.all(keys.map(async (k) => (await userCanSeeIssue(k)) && allowed.add(k)));

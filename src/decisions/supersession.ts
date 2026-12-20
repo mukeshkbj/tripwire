@@ -1,4 +1,5 @@
 import type { Conflict, Decision } from './model';
+import { DECISION_ID } from './parser';
 
 export interface SupersedeResult {
   decisions: Decision[];
@@ -24,6 +25,7 @@ export function supersede(
 ): SupersedeResult {
   const old = decisions.find((d) => d.id === decisionId);
   if (!old) throw new Error(`decision not found: ${decisionId}`);
+  if (!DECISION_ID.test(replacement.id)) throw new Error(`${replacement.id || 'an empty id'} is not a valid decision id`);
   if (replacement.id === decisionId) throw new Error('the replacement needs a new id');
   if (decisions.some((d) => d.id === replacement.id)) throw new Error(`decision ${replacement.id} already exists`);
   const next: Decision = {

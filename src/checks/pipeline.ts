@@ -1,6 +1,7 @@
 import type { ChangeSummary, Decision, VerdictResult } from '../decisions/model';
 import { candidateDecisions, ScopeIndex } from '../decisions/scopeIndex';
 import { applyEvidenceGate } from './evidenceGate';
+import { UNAVAILABLE } from './verdict';
 
 /** Parallel model calls per check; keeps a busy register under Forge LLM rate limits. */
 export const JUDGE_CONCURRENCY = 3;
@@ -10,8 +11,8 @@ export const SHORTLIST_MAX = 3;
 
 export interface VerdictLLM {
   judge(change: ChangeSummary, decision: Decision): Promise<VerdictResult>;
-  /** Ids of decisions that could apply when no scope key matched (synonyms, other wording). */
-  shortlist?(change: ChangeSummary, decisions: Decision[]): Promise<string[]>;
+  /** Ids of decisions that could apply when no scope key matched (synonyms, other wording); null when the model could not answer. */
+  shortlist?(change: ChangeSummary, decisions: Decision[]): Promise<string[] | null>;
 }
 
 export interface DecisionCheck {
@@ -31,7 +32,11 @@ export async function runCheck(
 ): Promise<CheckOutcome> {
   let candidates = candidateDecisions(index, change);
   if (candidates.length === 0 && llm.shortlist && index.active.length > 0) {
-    const ids = new Set(await llm.shortlist(change, index.active));
+    const shortlisted = await llm.shortlist(change, index.active);
+    if (shortlisted === null) {
+      return { status: 'checked', checks: index.active.map((decision) => ({ decision, result: UNAVAILABLE })) };
+    }
+    const ids = new Set(shortlisted);
     candidates = index.active.filter((d) => ids.has(d.id)).slice(0, SHORTLIST_MAX);
   }
   if (candidates.length === 0) return { status: 'no-applicable-decisions', checks: [] };

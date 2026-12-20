@@ -45,7 +45,7 @@ export const forgeLlm: VerdictLLM = {
       return parseShortlist(raw, decisions.map((d) => d.id));
     } catch (e) {
       console.warn(`tripwire: llm shortlist failed: ${detail(e)}`);
-      return [];
+      return null;
     }
   },
 };
