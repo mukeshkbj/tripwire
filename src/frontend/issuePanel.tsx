@@ -69,9 +69,9 @@ function ExceptionForm({ conflictId, onDone }: { conflictId: string; onDone: () 
   return (
     <Stack space="space.100">
       <Label labelFor={`reason-${conflictId}`}>Why is an exception justified?</Label>
-      <TextArea id={`reason-${conflictId}`} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <TextArea id={`reason-${conflictId}`} onChange={(e) => setReason(e.target.value)} />
       <Label labelFor={`expiry-${conflictId}`}>Exception ends on (optional)</Label>
-      <DatePicker id={`expiry-${conflictId}`} value={expiry} onChange={(v) => setExpiry(v ?? '')} />
+      <DatePicker id={`expiry-${conflictId}`} value={expiry} onChange={(v) => setExpiry(v ?? '')} placeholder="No end date" />
       {error && <Text color="color.text.danger">{error}</Text>}
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={!reason.trim() || saving} onClick={submit}>

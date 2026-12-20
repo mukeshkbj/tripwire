@@ -121,7 +121,7 @@ function Setup({ onData }: { onData: (d: RegisterData) => void }) {
         <Label labelFor="ref">Confluence page link</Label>
         <Inline space="space.100" alignBlock="end">
           <Box xcss={xcss({ width: '320px' })}>
-            <Textfield id="ref" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="https://…/wiki/spaces/…/pages/…" />
+            <Textfield id="ref" onChange={(e) => setRef(e.target.value)} placeholder="https://…/wiki/spaces/…/pages/…" />
           </Box>
           <Button isDisabled={!ref.trim() || busy !== null} onClick={() => run('connect')}>
             {busy === 'connect' ? 'Connecting…' : 'Connect page'}
@@ -139,9 +139,9 @@ function DecisionsTable({ data, onAccept }: { data: RegisterData; onAccept: (id:
       caption="Decisions"
       head={{
         cells: [
-          { key: 'id', content: 'ID', isSortable: true },
-          { key: 'decision', content: 'Decision' },
-          { key: 'owner', content: 'Owner', isSortable: true },
+          { key: 'id', content: 'ID', isSortable: true, width: 9 },
+          { key: 'decision', content: 'Decision', width: 45 },
+          { key: 'owner', content: 'Owner', isSortable: true, width: 15 },
           { key: 'status', content: 'Status', isSortable: true },
           { key: 'conflicts', content: 'Open conflicts', isSortable: true },
           { key: 'actions', content: '' },
@@ -204,9 +204,9 @@ function ConflictsTable({ data, onApprove }: { data: RegisterData; onApprove: (i
       caption="Conflicts"
       head={{
         cells: [
-          { key: 'issue', content: 'Issue' },
-          { key: 'decision', content: 'Decision' },
-          { key: 'evidence', content: 'Evidence' },
+          { key: 'issue', content: 'Issue', width: 10 },
+          { key: 'decision', content: 'Decision', width: 28 },
+          { key: 'evidence', content: 'Evidence', width: 30 },
           { key: 'status', content: 'Status' },
           { key: 'exception', content: 'Exception' },
         ],
@@ -260,10 +260,14 @@ type Act = (fn: string, payload?: Record<string, unknown>) => Promise<boolean>;
 
 function Sources({ data, act }: { data: RegisterData; act: Act }) {
   const [ref, setRef] = useState('');
+  const [fieldKey, setFieldKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
-    if (await act('addSource', { ref })) setRef('');
+    if (await act('addSource', { ref })) {
+      setRef('');
+      setFieldKey((k) => k + 1);
+    }
     setBusy(false);
   };
   return (
@@ -286,7 +290,7 @@ function Sources({ data, act }: { data: RegisterData; act: Act }) {
           <Label labelFor="new-source">Add a Confluence page</Label>
           <Inline space="space.100" alignBlock="end">
             <Box xcss={xcss({ width: '320px' })}>
-              <Textfield id="new-source" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Page link or id" />
+              <Textfield key={fieldKey} id="new-source" onChange={(e) => setRef(e.target.value)} placeholder="Page link or id" />
             </Box>
             <Button isDisabled={!ref.trim() || busy} onClick={add}>
               {busy ? 'Connecting…' : 'Connect page'}
