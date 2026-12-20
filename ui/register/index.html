@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tripwire Decisions</title>
+    <style>
+      body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 16px; }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #dfe1e6; }
+      .status { font-size: 12px; padding: 1px 8px; border-radius: 8px; background: #e3fcef; }
+      .proposed { background: #eae6ff; }
+      .superseded, .deprecated { background: #f4f5f7; color: #6b778c; }
+      .quiet { color: #6b778c; }
+    </style>
+  </head>
+  <body>
+    <h2>Tripwire decision register</h2>
+    <div id="root"><p class="quiet">Loading decisions…</p></div>
+    <script src="https://unpkg.com/@forge/bridge@latest/out/bridge.js"></script>
+    <script>
+      async function load() {
+        var root = document.getElementById('root');
+        try {
+          var data = await bridge.invoke('getRegisterData');
+          var ds = (data && data.decisions) || [];
+          if (ds.length === 0) {
+            root.innerHTML = '<p class="quiet">No decisions yet. Author one with the Tripwire Decision macro in Confluence.</p>';
+            return;
+          }
+          var rows = ds.map(function (d) {
+            return (
+              '<tr><td>' + d.id + '</td><td>' + d.title + '</td><td>' + d.rule + '</td>' +
+              '<td><span class="status ' + d.status + '">' + d.status + '</span></td>' +
+              '<td>' + d.owner + '</td><td>' + d.openConflicts + ' open / ' + d.exceptions + ' excepted</td></tr>'
+            );
+          }).join('');
+          root.innerHTML =
+            '<table><thead><tr><th>ID</th><th>Title</th><th>Rule</th><th>Status</th><th>Owner</th><th>Conflicts</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table>';
+        } catch (e) {
+          root.innerHTML = '<p class="quiet">Could not load decisions.</p>';
+        }
+      }
+      load();
+    </script>
+  </body>
+</html>

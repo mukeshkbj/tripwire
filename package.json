@@ -1,0 +1,27 @@
+{
+  "name": "tripwire",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Decision guardrails for Jira, Bitbucket, Confluence and AI coding agents. Forge app for Codegeist 2026.",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint:forge": "forge lint"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "node-pty": "^1.1.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "@forge/api": "^5.0.0",
+    "@forge/llm": "^0.6.4",
+    "@forge/resolver": "^1.6.0",
+    "@forge/teamwork-graph": "^1.0.0"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
+  }
+}

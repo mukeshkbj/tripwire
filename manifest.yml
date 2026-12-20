@@ -1,0 +1,262 @@
+modules:
+  jira:issuePanel:
+    - key: tripwire-issue-panel
+      resource: issue-panel-ui
+      resolver:
+        function: issue-panel-resolver
+      title: Tripwire
+      icon: resource:icons;tripwire.svg
+      layout:
+        variant: basic
+  jira:projectPage:
+    - key: tripwire-register
+      resource: register-ui
+      resolver:
+        function: register-resolver
+      title: Tripwire Decisions
+  macro:
+    - key: tripwire-decision-macro
+      resource: macro-ui
+      resolver:
+        function: macro-resolver
+      title: Tripwire Decision
+      description: Display and author an enforceable team decision with scope.
+  action:
+    - key: check-against-decisions
+      name: Check against team decisions
+      function: check-decisions-fn
+      actionVerb: GET
+      description: |
+        Check whether a planned change conflicts with a recorded team decision.
+        Returns the matching decision id, rule, evidence quote, and owner.
+      inputs:
+        description:
+          title: Description
+          type: string
+          required: true
+          description: Plain-English description of the planned change
+    - key: list-decisions
+      name: List team decisions
+      function: list-decisions-fn
+      actionVerb: GET
+      description: List all recorded team decisions with status and owner.
+      inputs:
+        status:
+          title: Status
+          type: string
+          required: false
+          description: Filter by status (proposed, accepted, superseded, deprecated)
+    - key: get-decision
+      name: Get a decision
+      function: get-decision-fn
+      actionVerb: GET
+      description: Get one decision by id, including its open conflict count.
+      inputs:
+        id:
+          title: Decision id
+          type: string
+          required: true
+          description: The decision id, e.g. DEC-9
+    - key: request-exception
+      name: Request an exception
+      function: request-exception-fn
+      actionVerb: CREATE
+      description: Draft an exception request for a conflict with a reason.
+      inputs:
+        conflictId:
+          title: Conflict id
+          type: string
+          required: true
+          description: The conflict to request an exception for
+        reason:
+          title: Reason
+          type: string
+          required: true
+          description: Why the exception is justified
+        expiry:
+          title: Expiry
+          type: string
+          required: false
+          description: Optional expiry date (ISO date)
+    - key: approve-exception
+      name: Approve an exception
+      function: approve-exception-fn
+      actionVerb: UPDATE
+      description: Approve a pending exception request, closing the conflict as excepted.
+      inputs:
+        conflictId:
+          title: Conflict id
+          type: string
+          required: true
+          description: The conflict with a pending exception request
+        approver:
+          title: Approver
+          type: string
+          required: true
+          description: The decision owner approving the exception
+    - key: supersede-decision
+      name: Supersede a decision
+      function: supersede-decision-fn
+      actionVerb: UPDATE
+      description: Replace a decision with a newer one; its open conflicts close as stale.
+      inputs:
+        decisionId:
+          title: Superseded decision id
+          type: string
+          required: true
+          description: The decision being replaced
+        replacementId:
+          title: Replacement decision id
+          type: string
+          required: true
+          description: The id for the replacement decision
+        title:
+          title: Replacement title
+          type: string
+          required: true
+          description: Title of the replacement decision
+        rule:
+          title: Replacement rule
+          type: string
+          required: true
+          description: One-sentence rule of the replacement decision
+        owner:
+          title: Owner
+          type: string
+          required: true
+          description: Owner of the replacement decision
+    - key: get-conflicts
+      name: Get conflicts
+      function: get-conflicts-fn
+      actionVerb: GET
+      description: List open conflicts, optionally filtered by status or target.
+      inputs:
+        status:
+          title: Status
+          type: string
+          required: false
+          description: Filter by status (open, changed, excepted, superseded)
+        targetId:
+          title: Target id
+          type: string
+          required: false
+          description: Filter by work item, e.g. PAY-142
+    - key: confirm-decision
+      name: Confirm a decision
+      function: confirm-decision-fn
+      actionVerb: UPDATE
+      description: Confirm a proposed decision so it becomes active and enforceable.
+      inputs:
+        id:
+          title: Decision id
+          type: string
+          required: true
+          description: The proposed decision to confirm
+  rovo:agent:
+    - key: tripwire-agent
+      name: Tripwire
+      description: Checks work against team decisions and cites the rule that applies.
+      prompt: |
+        You are Tripwire, the decision guardrail agent. You answer whether work
+        is allowed under the team's recorded decisions.
+        Always cite the decision id, the exact rule, and the owner.
+        Use check-against-decisions to test a planned change, get-decision for
+        detail, list-decisions for coverage, and request-exception to draft an
+        exception request. Warn, never block: present the verdict and let the
+        human decide.
+      conversationStarters:
+        - Is it OK to add Redis to the payments service?
+        - Which decisions apply to PAY-142?
+        - Which decisions have the most open conflicts?
+      actions:
+        - check-against-decisions
+        - list-decisions
+        - get-decision
+        - request-exception
+        - get-conflicts
+        - approve-exception
+        - supersede-decision
+        - confirm-decision
+  rovo:mcp:
+    - key: tripwire-mcp
+      name: Tripwire MCP
+      tools:
+        - check-against-decisions
+        - list-decisions
+        - get-decision
+  trigger:
+    - key: tripwire-issue-events
+      function: on-issue-event
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+    - key: tripwire-page-events
+      function: on-page-event
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+  scheduledTrigger:
+    - key: tripwire-rescan
+      function: rescan
+      interval: day
+  llm:
+    - key: tripwire-llm
+      model:
+        - claude
+  function:
+    - key: check-decisions-fn
+      handler: index.checkAgainstDecisions
+    - key: list-decisions-fn
+      handler: index.listDecisions
+    - key: get-decision-fn
+      handler: index.getDecision
+    - key: request-exception-fn
+      handler: index.requestException
+    - key: approve-exception-fn
+      handler: index.approveException
+    - key: supersede-decision-fn
+      handler: index.supersedeDecision
+    - key: get-conflicts-fn
+      handler: index.getConflicts
+    - key: confirm-decision-fn
+      handler: index.confirmDecision
+    - key: on-issue-event
+      handler: index.onIssueEvent
+    - key: on-page-event
+      handler: index.onPageEvent
+    - key: rescan
+      handler: index.rescan
+    - key: issue-panel-resolver
+      handler: index.issuePanelResolver
+    - key: register-resolver
+      handler: index.registerResolver
+    - key: macro-resolver
+      handler: index.macroResolver
+resources:
+  - key: issue-panel-ui
+    path: ui/issue-panel
+  - key: register-ui
+    path: ui/register
+  - key: macro-ui
+    path: ui/macro
+  - key: icons
+    path: ui/icons
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - read:confluence-space.summary
+    - read:page:confluence
+    - read:space:confluence
+    - storage:app
+  content:
+    styles:
+      - unsafe-inline
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/cd624c65-7f9e-4d39-9325-457be1b51633

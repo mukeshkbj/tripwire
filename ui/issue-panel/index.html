@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tripwire</title>
+    <style>
+      body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 8px; }
+      .quiet { color: #6b778c; font-size: 12px; }
+      .card { border-left: 3px solid #ffab00; padding: 6px 10px; margin: 6px 0; background: #fff7e6; }
+      .rule { font-weight: 600; }
+      .evidence { font-style: italic; color: #42526e; }
+      .meta { font-size: 12px; color: #6b778c; }
+    </style>
+  </head>
+  <body>
+    <div id="root"><p class="quiet">Tripwire checks this work against team decisions.</p></div>
+    <script src="https://unpkg.com/@forge/bridge@latest/out/bridge.js"></script>
+    <script>
+      async function load() {
+        var root = document.getElementById('root');
+        try {
+          var data = await bridge.invoke('getIssuePanelData');
+          var cards = (data && data.cards) || [];
+          if (cards.length === 0) {
+            root.innerHTML = '<p class="quiet">No applicable decisions.</p>';
+            return;
+          }
+          root.innerHTML = cards.map(function (c) {
+            return (
+              '<div class="card">' +
+              '<div class="rule">' + c.decisionId + ': ' + c.title + '</div>' +
+              '<div>' + c.rule + '</div>' +
+              '<div class="evidence">&ldquo;' + c.evidence + '&rdquo;</div>' +
+              '<div class="meta">Owner: ' + c.owner + ' &middot; ' + c.verdict + '</div>' +
+              '</div>'
+            );
+          }).join('');
+        } catch (e) {
+          root.innerHTML = '<p class="quiet">Tripwire is still indexing. Reload shortly.</p>';
+        }
+      }
+      load();
+    </script>
+  </body>
+</html>
