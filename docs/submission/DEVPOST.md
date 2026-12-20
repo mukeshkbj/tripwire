@@ -1,0 +1,148 @@
+# Devpost entry: Tripwire
+
+## Name
+
+Tripwire
+
+## Tagline
+
+Your team decided this in March. Tripwire makes sure the next Jira story knows.
+
+## Category
+
+Apps for Software Teams
+
+## Bonus prize
+
+Best use of Rovo Agents (rovo:agent with actions).
+
+## Links
+
+- Video: `[VIDEO_URL]`
+- Repository: `[REPO_URL]`
+- Installation link: `[INSTALL_LINK]`
+- Test guide: `docs/submission/TESTING.md` in the repository
+
+## Inspiration
+
+Engineering teams make decisions all the time: "no new datastores without
+platform review", "no personal data in logs", "external APIs go through the
+gateway". They write them down in Confluence, in ADRs and meeting notes. Then
+the decisions go quiet. Six months later a story says "cache payment lookups
+in Redis", a sprint goes into it, and the platform team finds out in code
+review or in an incident.
+
+The decision existed. Nobody connected it to the work in time. Coding agents
+make this worse, because they never read the ADR page at all.
+
+## What it does
+
+Tripwire connects recorded decisions to new work, at the moment the work is
+written down.
+
+- **Decisions as Confluence macros.** Each decision is a Tripwire Decision
+  macro with an id, a one-sentence rule, an owner, a status and a scope
+  (projects, components, labels, dependencies, file paths, keywords).
+- **Automatic checks in Jira.** When a story is created, or its summary,
+  description, labels or components change, Tripwire checks it against the
+  decisions in scope.
+- **Evidence, not vibes.** The issue panel shows the decision, the rule, the
+  owner, a link to the decision, and the exact words of the story that
+  conflict. A conflict without a matching quote is never shown as a conflict.
+- **Warn, never block.** The team changes the plan, requests an exception
+  with a reason and an end date, or supersedes the decision. The owner
+  approves exceptions on the register. Expired exceptions reopen.
+- **A Rovo agent.** Ask "Is it OK to add Redis to the payments service?" and
+  the Tripwire agent answers with the decision, the rule, the owner and the
+  options. It can list conflicts, request and approve exceptions, accept
+  proposed decisions and supersede old ones.
+- **One-click setup.** On a new site, the Tripwire Decisions project page
+  creates a sample register in Confluence with ten decisions and connects it.
+
+## How we built it
+
+Tripwire is one Forge app installed in Jira and Confluence. It uses UI Kit
+for all three screens, so it looks and behaves like the products it extends.
+
+The check is a three-stage pipeline:
+
+1. **Deterministic scope match.** An index over projects, components, labels,
+   dependencies, file globs and keywords selects the few decisions that could
+   apply. Most issues reach zero to three candidates, so most of the register
+   never reaches the model.
+2. **Forge-hosted LLM verdict.** `@forge/llm` (Claude Sonnet 5.5) judges each
+   candidate and must quote the words of the issue that conflict. Issue text
+   is passed as untrusted data.
+3. **Evidence gate.** Any "conflicts" verdict whose quote is not in the issue
+   text, or that has low confidence, is downgraded to "needs a look". If the
+   model fails, the issue is marked "check unavailable", never "clear".
+
+Forge storage is separate for each product, so Confluence stays the source of
+truth. Decisions sync from connected or labelled pages into the installation
+that needs them, and status changes made in the app survive each sync.
+
+The engine is plain TypeScript with no Forge imports and 41 unit tests:
+scope matching, the evidence gate, reconciliation of conflicts when an issue
+changes, exception expiry, supersession and sync merging.
+
+## How it meets the technical requirements
+
+- Forge app, deployed on Atlassian's platform, integrating **Jira** and
+  **Confluence**.
+- Modules: `macro` (UI Kit, with configuration), `jira:projectPage`,
+  `jira:issuePanel`, `trigger`, `scheduledTrigger`, `llm`, `rovo:agent`, eight
+  `action`s and `rovo:mcp`.
+- No egress: the model is Forge-hosted, and data stays in Forge storage. The
+  app keeps the Runs on Atlassian status.
+
+## Bonus: Best use of Rovo Agents
+
+The Tripwire agent is the conversational side of the guardrail. Its eight
+actions call the same services as the issue panel and the register:
+
+| Action | Verb | What it does |
+| --- | --- | --- |
+| check-against-decisions | GET | Judge a planned change without recording it |
+| list-decisions | GET | The register with open conflict counts |
+| get-decision | GET | One decision with its conflicts |
+| get-conflicts | GET | Conflicts for an issue or a status |
+| request-exception | CREATE | Ask the owner for an exception, with reason and end date |
+| approve-exception | UPDATE | Approve it, recording the approving user |
+| confirm-decision | UPDATE | Accept a proposed decision |
+| supersede-decision | UPDATE | Replace a decision and close its conflicts |
+
+The prompt makes the agent cite the decision id, rule and owner, treat issue
+text as data, report "unavailable" as unchecked, and ask before any change.
+The same read actions are exposed through `rovo:mcp`, with a `SKILL.md` that
+tells coding agents to check a plan before they write code.
+
+## Challenges
+
+- Forge storage is separate for each product. The first version needed a
+  bootstrap Jira issue to pull decisions across. Syncing from Confluence into
+  each installation removed that step.
+- A model that is asked "does this conflict?" will sometimes say yes. The
+  evidence gate makes every conflict prove itself with a quote.
+- A failed model call must not look like a pass. "Unavailable" is a separate
+  state in the engine, the panel and the agent.
+
+## Accomplishments
+
+- A story that breaks a decision is flagged with a citation seconds after it
+  is created, on a site set up with one click.
+- The engine is fully tested without a site.
+
+## What we learned
+
+Decision records fail at the moment of use, not at the moment of writing.
+The useful unit is not the document but the rule, its scope and its owner.
+
+## What's next
+
+- Check Confluence spec pages and pull requests with the same engine.
+- Owner field as an Atlassian user, with notifications on new conflicts.
+- Decision suggestions from meeting notes, proposed for an owner to accept.
+
+## Built with
+
+forge, forge-llm, rovo, ui-kit, jira, confluence, typescript, react, claude, vitest
