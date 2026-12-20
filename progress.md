@@ -80,14 +80,20 @@ Docs: TESTING (live steps), VIDEO_SCRIPT (3:00), JUDGING_SELF_CHECK (scores
 Evidence: `npm run check` 64/64 tests, typecheck clean; `forge install list`
 shows both development installs up to date.
 
+## Done (20 Dec, evening)
+
+- Repo public: https://github.com/mukeshkbj/tripwire (history scanned: no
+  secrets, noreply identities). PRIVACY.md added.
+- Production v2.0.0 deployed; distribution "Sharing with anyone" for Jira and
+  Confluence; installation link in README, DEVPOST and TESTING.
+- Forge credential files deleted again.
+
 ## Remaining (need the user)
 
-1. Production deploy, distribution sharing and installation link
-   (DEPLOY_CHECKLIST.md). Forge commands need FORGE_EMAIL/FORGE_API_TOKEN
-   again: request a new secret, because the old files are deleted.
-2. Make the GitHub repo public (separate OK).
-3. Record the video; fill [INSTALL_LINK], https://github.com/mukeshkbj/tripwire, [VIDEO_URL].
-4. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
+1. Record the video (docs/submission/VIDEO_SCRIPT.md), upload it to YouTube
+   or Vimeo, and put the URL in DEVPOST.md in place of [VIDEO_URL].
+2. Submit on Devpost from the user's account, using DEVPOST.md.
+3. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
 
 Not verified live: `rovo:mcp` external connection (needs an admin toggle);
 exception expiry reopening (unit-tested only).
