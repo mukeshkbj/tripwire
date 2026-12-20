@@ -30,8 +30,8 @@ run in Jira.
 
 ## 3. Create the sample decision register
 
-1. In Jira, open your project. In the project sidebar, open **Tripwire
-   Decisions**. (It can be under **Apps** in the sidebar.)
+1. In Jira, open your project. Open the **Tripwire Decisions** tab in the
+   project's top navigation. (If the tabs do not fit, it is under **More**.)
 2. The page shows **Connect your decision register**. Under **Start with a
    sample register**, choose your Confluence space.
 3. Click **Create sample register**. If Jira asks for access to Confluence on
@@ -48,30 +48,39 @@ a **Tripwire Decision** macro. Edit one to see the configuration form.
 1. In the Jira project, create a story:
    - Summary: `Cache payment lookups in Redis`
    - Description: `Add a Redis cache in services/payments to speed up provider lookups.`
-2. Open the story. Find the **Tripwire** panel. (If the panel is collapsed,
-   click the Tripwire icon under the issue title.)
-3. Within about 30 seconds the panel shows **Conflicts with a decision**:
-   DEC-9, the rule, the quoted words "Redis cache" (or similar) from the story,
-   and the owner. If it still says **Not checked yet**, click **Check again**.
+2. Within about 30 seconds Tripwire adds a comment to the story: "this issue
+   may conflict with DEC-9", with the rule, the quoted words and a link to the
+   decision.
+3. Open the Tripwire panel: under the issue title, click the **View app
+   actions** button (the hexagon icon), then **Tripwire**. Jira keeps the panel
+   open on that issue after the first time.
+4. The panel shows **Conflicts with a decision**: DEC-9, the rule, why it
+   conflicts, the quoted words "Add a Redis cache in services/payments" and the
+   owner. If it says **Not checked yet**, click **Check again**.
 
-To see a clean result, create a second story:
-`Tune the in-process cache TTL for provider lookups`. The panel says no
-recorded decision covers it, or that nothing conflicts.
+To see a clean result, create a second story: summary `Tidy payments README`,
+description `Fix typos and update the setup section of the payments service
+README.` Tripwire adds no comment, and the panel says no recorded decision
+covers it.
 
 ## 5. Request and approve an exception
 
-1. In the PAY story panel, click **Request an exception**. Enter a reason and
-   an end date. Click **Send to decision owner**.
-2. Open **Tripwire Decisions**, tab **Conflicts**. The row shows the request.
-   Click **Approve**.
-3. Reload the story. The panel shows **Exception approved** with the end date.
+1. In the story panel, click **Request an exception**. Enter a reason. The
+   end date is optional. Click **Request exception**.
+2. Open **Tripwire Decisions**, tab **Conflicts**. The row shows the reason and
+   who asked. Click **Approve**. The open-conflict count drops by one.
+3. Reload the story. The panel header says **Covered by an exception** and the
+   card says **Exception approved**.
 
 To see the conflict resolve instead, edit the story description so it no
 longer mentions Redis, then click **Check again**.
 
 ## 6. Ask the Rovo agent
 
-1. In Jira (not Confluence), open Rovo chat and pick the **Tripwire** agent.
+1. In Jira, click **Ask Rovo**, open the agent menu next to **Rovo**, search
+   `Tripwire` and pick **Tripwire (Jira)**. The list also shows **Tripwire
+   (Confluence)** because the app is installed in both products. Use the Jira
+   one: it reads the decisions and conflicts that Jira stores.
 2. Ask: `Is it OK to add Redis to the payments service?`
    The agent cites DEC-9, the rule, the owner and the decision link, and
    offers the options.

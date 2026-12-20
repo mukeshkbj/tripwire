@@ -1,95 +1,85 @@
-# Video script (target 4:15, limit 4:30)
+# Video script (target 3:00, limit 4:30)
 
-Record at 1920x1080 in a browser at 110% zoom. Before recording, create the
-sample register and close other tabs. Keep the Redis story text in the
-clipboard. Narration is in quotes.
+Record at 1920x1080 in a browser at 110% zoom. Narration is in quotes.
 
-## 0:00 to 0:35: the problem
+Before recording:
+
+- Create the sample register (TESTING.md step 3).
+- Close the Rovo and Confluence intro pop-ups once, so they do not appear on
+  camera.
+- Open the Tripwire panel on any issue once, so Jira shows it by default.
+- Keep the Redis story text in the clipboard.
+
+## 0:00 to 0:25: the problem
 
 Screen: the Confluence sample register, DEC-9 macro in view.
 
-"This is a payments team's decision register. DEC-9: no new datastores
-without platform review. Maya from platform owns it. The team agreed it in
-March.
+"This is a payments team's decision register. DEC-9: no new datastores without
+platform review. The team agreed it months ago. Today a product manager writes
+a story to cache payment lookups in Redis. Nobody remembers DEC-9, and platform
+finds out in code review, or in an incident. Tripwire catches it when the work
+is written down."
 
-Now it is October. A product manager writes a story: cache payment lookups in
-Redis. Nobody remembers DEC-9. The sprint starts, and platform finds out in
-code review, or in an incident. Coding agents make this worse: they rarely read
-the ADR page at all.
+## 0:25 to 0:45: setup
 
-Tripwire connects recorded decisions to new work, at the moment the work is
-written down."
+Screen: the Tripwire Decisions tab in the Jira project, Decisions table.
 
-## 0:35 to 1:05: who and how
+"Each decision is a Tripwire Decision macro in Confluence: a rule, an owner, a
+status and a scope. Setup is one click: pick a space and create the sample
+register. Tripwire syncs the decisions into Jira. DEC-10 is still proposed, so
+it is not enforced."
 
-Screen: the macro configuration form, then the Tripwire Decisions project page,
-Decisions tab.
+## 0:45 to 1:40: the trip
 
-"Each decision is a Tripwire Decision macro in Confluence: a rule, an owner,
-a status and a scope. Tripwire syncs them into Jira. Here is the register:
-ten decisions, one still proposed, so it is not enforced yet. Setting this up
-on a new site is one click: pick a space, create the sample register."
-
-## 1:05 to 2:10: the trip
-
-Screen: create the story in Jira. Open it. The Tripwire panel.
+Screen: create the story in Jira. Wait for the comment. Open the panel.
 
 Summary: `Cache payment lookups in Redis`.
 Description: `Add a Redis cache in services/payments to speed up provider lookups.`
 
-"I create the story. Tripwire checks it in the background.
+"I create the story. Within seconds Tripwire comments: this may conflict with
+DEC-9, with the rule, the owner and the words from the story.
 
-The panel says it conflicts with DEC-9. It shows the rule, the owner, a link to
-the decision, and the exact words from this story that triggered it.
+The panel explains it. A deterministic index picks the decisions whose scope
+matches. Then the Forge-hosted Claude model judges each one, and it must quote
+the story. If the quote is not in the story, Tripwire drops the conflict. If the
+model cannot run, the panel says 'check unavailable', never 'clear'."
 
-How does it decide? First, a deterministic index picks the few decisions whose
-scope matches: here, the Redis dependency and datastore keywords. Then the
-Forge-hosted Claude model judges each one, and it must quote the story. If the
-quote is not in the story, Tripwire drops the conflict. If the model cannot
-run, the panel says 'check unavailable', never 'clear'."
+Cut to the clean story `Tidy payments README`: no comment, no conflict (3
+seconds).
 
-Show the second story `Tune the in-process cache TTL for provider lookups`
-and its clean panel (5 seconds).
+## 1:40 to 2:15: resolve it
 
-## 2:10 to 2:50: resolve it
+Screen: Request an exception on the Redis story; the Conflicts tab; Approve;
+back to the story.
 
-Screen: Request an exception on the Redis story; then the Conflicts tab;
-Approve; back to the story.
+"Tripwire warns. It never blocks. The team can change the plan, or ask for an
+exception. A project admin approves it on the register, and the story shows it
+is covered. Exceptions can end on a date; the daily rescan reopens them."
 
-"Tripwire warns, it never blocks. The team can change the plan, or ask for an
-exception. I give a reason and an end date. A project admin sees the request
-on the register and approves it. The story now shows an approved exception until that
-date. When the date passes, the daily rescan reopens the conflict."
+## 2:15 to 2:45: the Rovo agent
 
-## 2:50 to 3:50: the Rovo agent (bonus)
-
-Screen: Rovo chat, Tripwire agent.
+Screen: Ask Rovo, agent menu, **Tripwire (Jira)**.
 
 Ask: `Is it OK to add Redis to the payments service?`
 
-"Developers ask the Tripwire agent in Rovo. It checks the plan with the same
-engine and cites DEC-9, the rule and the owner, and it lists the options."
+"Developers can ask the Tripwire agent in Rovo before they write the story. It
+runs the same check, cites DEC-9, the rule and the owner, and lists the
+options. Its read tools are also exposed over MCP, so coding agents can check a
+plan before they write code."
 
-Ask: `Which decisions have open conflicts?`
+## 2:45 to 3:00: close
 
-"It reads conflicts, requests and approves exceptions, and supersedes old
-decisions, through eight Forge actions. The same read actions are exposed
-over MCP, so a coding agent can check a plan before it writes any code."
-
-## 3:50 to 4:15: close
-
-Screen: the register, Conflicts tab, then the README architecture table.
+Screen: the register, Conflicts tab.
 
 "Tripwire: decisions recorded in Confluence, checked in Jira, explained by
-Rovo. One Forge app, no external services, the model runs on Atlassian. Next:
-the same check for spec pages and pull requests."
+Rovo. One Forge app, no external services, and the model runs on Atlassian."
 
 ## Shot checklist
 
 - [ ] Sample register page in Confluence with DEC-9 visible
-- [ ] Macro config form open on one decision
 - [ ] Register Decisions tab with DEC-10 proposed
-- [ ] Story created live; panel flags DEC-9 with evidence
+- [ ] Story created live; Tripwire comment appears
+- [ ] Panel flags DEC-9 with the quote and the reason
 - [ ] Clean second story
-- [ ] Exception request, approval, approved state on the story
+- [ ] Exception request, approval, "Covered by an exception" on the story
 - [ ] Rovo answer citing DEC-9

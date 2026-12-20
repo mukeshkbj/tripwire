@@ -198,7 +198,7 @@ function App() {
     return (
       <SectionMessage appearance="information" title="No decisions connected yet">
         <Text>
-          Open the Tripwire Decisions page in this project's sidebar to connect a Confluence decision register. Then this
+          Open the Tripwire Decisions tab of this project to connect a Confluence decision register. Then this
           issue is checked automatically.
         </Text>
       </SectionMessage>

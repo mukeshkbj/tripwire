@@ -11,6 +11,12 @@ tripped it. It warns and never blocks.
 
 Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
+![The Tripwire issue panel flags a Redis story against decision DEC-9, quoting the story](docs/images/issue-panel.png)
+
+| Decision register in Jira | Decisions in Confluence |
+| --- | --- |
+| ![Tripwire Decisions project page listing ten decisions](docs/images/register.png) | ![Tripwire Decision macros on a Confluence page](docs/images/confluence-macro.png) |
+
 ## How it works
 
 1. **Record.** A decision is a **Tripwire Decision** macro on a Confluence page:
