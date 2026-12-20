@@ -88,12 +88,30 @@ shows both development installs up to date.
   Confluence; installation link in README, DEVPOST and TESTING.
 - Forge credential files deleted again.
 
+## Review fixes and video (2026-12-20 evening)
+
+- Codex review fixes committed (d5942c6): register changes need Jira admin;
+  a failed shortlist keeps conflicts open; glob `?` escaped; replacement ids
+  validated; approval needs a pending, unexpired request; duplicate pending
+  requests refused; register lists only conflicts the viewer can open; agent
+  confirms before request-exception; on-issue-event timeout 120 s. 70 tests.
+- NOT yet deployed: the credential request timed out. Development and
+  production still run the previous build.
+- Demo video: demo/tripwire-demo.mp4 (2:51, 1920x1080, H.264/AAC), built by
+  `python demo/build.py` from demo/shots (live dev site, PAY-24 created for
+  it) with the Windows "Hazel" SAPI voice.
+- YouTube: uploaded as a private draft "tripwire demo" on the signed-in
+  channel, then stopped at "Verify that it's you". Not public, no URL yet.
+
 ## Remaining (need the user)
 
-1. Record the video (docs/submission/VIDEO_SCRIPT.md), upload it to YouTube
-   (public), and put the URL in DEVPOST.md in place of [VIDEO_URL].
-2. Submit on Devpost from the user's account, using DEVPOST.md.
-3. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
+1. Finish YouTube: verify the account, then set the draft (or a new upload of
+   demo/tripwire-demo.mp4) to the title in the brief, "Not made for kids",
+   Public; put the URL in DEVPOST.md in place of [VIDEO_URL].
+2. Redeploy development and production with the review fixes (needs Forge
+   credentials).
+3. Submit on Devpost from the user's account, using DEVPOST.md.
+4. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
 
 Not verified live: `rovo:mcp` external connection (needs an admin toggle);
 exception expiry reopening (unit-tested only).

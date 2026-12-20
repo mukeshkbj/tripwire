@@ -9,3 +9,4 @@ coverage/
 *.log
 .forge/
 ui/*/build/
+demo/build/
