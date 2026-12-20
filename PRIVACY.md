@@ -29,8 +29,8 @@ Tripwire stores no names, email addresses or other profile data.
 ## AI processing
 
 Issue text and decisions go to the Forge-hosted LLM (Atlassian's Forge LLM
-service) to judge conflicts. The text stays on Atlassian's platform. It is not
-used to train models.
+service) to judge conflicts. The text stays on
+Atlassian's platform.
 
 ## Comments
 
