@@ -1,40 +1,69 @@
 # Tripwire
 
-Decision guardrails for Atlassian teams. Teams record decisions in Confluence —
-"no new datastores without platform review", "no PII in logs" — and Tripwire
-checks new work against them: Jira stories, Bitbucket PRs, spec pages, and AI
-coding agents via MCP.
+Tripwire checks new Jira work against the decisions your team already made.
 
-Built on Forge for Codegeist 2026.
+Teams record decisions in Confluence: "no new datastores without platform
+review", "no PII in logs", "external APIs go through the gateway". Months later,
+someone files a story that breaks one, and nobody notices until review or
+production. Tripwire reads those decisions and flags the conflict on the Jira
+issue when it is created, with the rule, the owner and the exact words that
+tripped it. It warns and never blocks.
 
-## What it does
+Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 
-- **Tripwire Decision macro** (Confluence): authors a decision as typed fields —
-  rule, scope, owner, status, review date.
-- **Check engine**: deterministic scope matching (projects, components, labels,
-  file globs, dependencies, keywords) plus an evidence-gated LLM verdict —
-  `conflicts / complies / unclear`, always with a quoted citation.
-- **Surfaces**: Jira issue panel, Bitbucket PR check, decision register
-  (Jira project page), Rovo agent, `rovo:mcp` tools + `SKILL.md` for IDE agents.
-- **Resolution**: exceptions with reason and expiry; supersession chains that
-  auto-close stale conflicts.
-- **Teamwork Graph**: Decision and Conflict objects are written back so any
-  agent can query them.
+## How it works
 
-## Dev
+1. **Record.** A decision is a **Tripwire Decision** macro on a Confluence page:
+   id, rule, owner, status and scope (projects, components, labels,
+   dependencies, file paths, keywords).
+2. **Sync.** The **Tripwire Decisions** project page in Jira connects one or
+   more decision pages, or creates a sample register in one click.
+3. **Check.** When an issue is created or its summary, description, labels or
+   components change, Tripwire:
+   - finds the decisions whose scope matches (deterministic index, no AI);
+   - asks the Forge-hosted Claude model to judge each candidate, quoting the
+     words of the issue that conflict;
+   - drops any "conflict" whose quote does not appear in the issue text.
+4. **Surface.** The **Tripwire** issue panel shows the verdict, rule, evidence,
+   owner and a link to the decision. If the model cannot run, the panel says
+   "Check unavailable" instead of showing a false "clear".
+5. **Resolve.** Change the issue (the conflict resolves on the next check), or
+   request an exception with a reason and an end date. The owner approves it on
+   the project page. Expired exceptions reopen in the daily rescan.
+6. **Ask.** The **Tripwire** Rovo agent answers "is it OK to add Redis to
+   payments?" with the decision, the owner and the options. The same actions
+   are exposed as `rovo:mcp` tools for coding agents (see `SKILL.md`).
+
+## Forge modules
+
+| Module | Purpose |
+| --- | --- |
+| `macro` (UI Kit, with config) | Author and display a decision in Confluence |
+| `jira:projectPage` (UI Kit) | Decision register: setup, decisions, conflicts, exception approval |
+| `jira:issuePanel` (UI Kit) | Verdict and evidence on each issue, re-check, exception request |
+| `trigger` | Check issues on create and on relevant edits |
+| `scheduledTrigger` | Daily re-sync, exception expiry, re-check of open conflicts |
+| `llm` | Forge-hosted Claude (`claude-sonnet-5-5`) judges each candidate decision |
+| `rovo:agent` + 8 `action`s | Ask about decisions, request and approve exceptions, supersede decisions |
+| `rovo:mcp` | Exposes the read actions to external MCP clients |
+
+All data stays in Forge storage. The app has no egress and runs on Atlassian.
+
+## Development
 
 ```sh
 npm install
-npm test          # engine unit tests (no tenant needed)
-npm run typecheck
-forge deploy      # requires forge CLI + a dev site
-forge install
+npm run check      # typecheck + unit tests (no site needed)
+forge lint
+forge deploy -e development
+forge install -e development --site <site>.atlassian.net --product jira
+forge install -e development --site <site>.atlassian.net --product confluence
 ```
 
-Seed a demo tenant: `BASE_URL=.. EMAIL=.. API_TOKEN=.. SPACE_ID=.. npx tsx scripts/seed-demo.ts`
+The engine in `src/decisions` and `src/checks` is pure TypeScript with unit
+tests. `docs/architecture.md` describes the layers. Judges: start at
+`docs/submission/TESTING.md`.
 
-## Status
+## Licence
 
-Phase 1 scaffold: engine + tests complete; Forge layer written pending
-platform spikes (see `progress.md`). Manifest is provisional until `forge lint`
-runs on a registered app.
+MIT

@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { getAppContext } from '@forge/api';
-import { createPage, fetchIssue, listSpaces } from './api';
+import { createPage, fetchIssue, labelPage, listSpaces } from './api';
 import {
   approveException,
   conflictsView,
@@ -96,6 +96,7 @@ register.define('createSamplePage', async (req: Req) => {
     environmentType: app.environmentType,
   });
   const page = await createPage(spaceId, `Tripwire decisions ${new Date().toISOString().slice(0, 10)}`, adf);
+  await labelPage(page.id).catch((e) => console.warn(`tripwire: could not label sample page: ${e}`));
   const state = await store.getSyncState();
   await store.saveSyncState({ ...state, pageIds: [...new Set([...state.pageIds, page.id])] });
   const report = await syncDecisions();

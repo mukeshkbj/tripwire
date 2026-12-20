@@ -74,3 +74,13 @@ export async function createPage(spaceId: string, title: string, adf: unknown): 
   const page = await json<PageResponse>(res, 'create Confluence page');
   return { id: page.id, url: `${page._links?.base ?? ''}${page._links?.webui ?? ''}` };
 }
+
+/** Label a page so sync from any installation (Jira or Confluence) finds it without configuration. */
+export async function labelPage(id: string): Promise<void> {
+  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/${id}/label`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify([{ prefix: 'global', name: DECISION_LABEL }]),
+  });
+  await json(res, `label page ${id}`);
+}

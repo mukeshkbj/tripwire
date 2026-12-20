@@ -243,6 +243,7 @@ permissions:
     - read:page:confluence
     - read:space:confluence
     - write:page:confluence
+    - write:label:confluence
     - search:confluence
     - storage:app
 app:

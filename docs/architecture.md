@@ -1,44 +1,74 @@
 # Architecture
 
-One Forge app. One check engine. Five surfaces: Confluence macro, Jira issue
-panel, decision register (project page), Bitbucket PR surface, Rovo agent, and
-MCP tools for IDE agents.
+One Forge app, installed in Jira and Confluence. One check engine.
 
-## The engine (pure TypeScript, no Forge imports)
+## Layers
 
-`src/decisions/` — model, macro-parameter parser, scope index, supersession.
-`src/checks/` — pipeline (normalize → scope match → LLM verdict → evidence gate),
-prompt builder, evidence gate.
+| Layer | Files | Forge imports |
+| --- | --- | --- |
+| Engine | `src/decisions/*`, `src/checks/*`, `src/confluence/*` | none; unit-tested |
+| Platform adapters | `src/api.ts`, `src/store.ts`, `src/forgeLlm.ts` | `@forge/api`, `@forge/kvs`, `@forge/llm` |
+| Services | `src/sync.ts`, `src/checkAndRecord.ts`, `src/actions.ts` | through the adapters |
+| Entry points | `src/triggers.ts`, `src/panels.ts`, `src/index.ts` | `@forge/resolver` |
+| UI Kit screens | `src/frontend/*.tsx` | `@forge/react`, `@forge/bridge` |
 
-Scope matching is deterministic: each scope key indexes candidate decisions so a
-check reads a few candidates (typically 0–3) instead of scanning the register.
-The LLM only judges matched candidates and must return a verbatim quote; the
-evidence gate downgrades any `conflicts` verdict whose quote is absent from the
-change text, or marked low-confidence. Warn, never block.
+## The check
 
-## The Forge layer
+`runCheck` in `src/checks/pipeline.ts`:
 
-- `src/store.ts` — KVS persistence for decisions, conflicts, exceptions, config.
-- `src/checkAndRecord.ts` — runs the engine, dedupes and writes conflicts, and
-  mirrors them to Teamwork Graph when a connection id is configured.
-- `src/actions.ts` — the shared action API consumed by the Rovo agent, the
-  `rovo:mcp` tools, the panels, and the register UI.
-- `src/triggers.ts` — Jira/Confluence/Bitbucket event handlers + daily rescan.
-- `src/panels.ts` — resolvers behind the three Custom UI surfaces.
-- `src/graph.ts` — Teamwork Graph `setObjects` write-back (Decision and
-  Conflict as document-type objects until custom types are confirmed).
-- `src/forgeLlm.ts` — verdict provider behind the `VerdictLLM` interface;
-  returns `unclear` until a Forge-hosted LLM is wired in the spike phase.
+1. **Scope match.** `buildScopeIndex` indexes accepted decisions by project,
+   component, label and dependency, plus file globs and keywords. A decision
+   with an empty scope applies everywhere. A check reads only the candidates
+   (typically 0 to 3), not the whole register.
+2. **Verdict.** For each candidate, the Forge-hosted model (`JUDGE_MODEL` in
+   `src/forgeLlm.ts`) returns `conflicts`, `complies` or `unclear`, a verbatim
+   quote from the change and the clause it breaks. The prompt marks the issue
+   text as untrusted data.
+3. **Evidence gate.** A `conflicts` verdict whose quote is not in the change
+   text, or that has low confidence, becomes `unclear`.
+4. **Summary.** `summarizeOutcome` sets the headline status. A model failure
+   or an unreadable reply makes that decision `unavailable`. The target is
+   then reported as unchecked, and existing conflicts for that decision are
+   left as they are.
 
-## Data flow
+`reconcileConflicts` writes the result: new findings open, findings that went
+away resolve, and excepted or superseded conflicts stay as they are.
 
-Author (macro) → parse → `proposed` → owner confirms → `accepted` → written to
-Teamwork Graph. Change event → normalize → scope match → verdict → evidence
-gate → Conflict stored + written to graph → surface card. Resolve via
-exception (reason + expiry) or supersession (old conflicts auto-close).
+## Where decisions live
+
+Forge storage is separate for each product installation: the Jira
+installation cannot read what the Confluence installation stores. Tripwire
+therefore treats Confluence pages as the source of truth and syncs them into
+whichever installation needs them (`src/sync.ts`):
+
+- Pages come from the project page's connected list, plus any page labelled
+  `tripwire-decisions` (found by CQL). The sample register is labelled, so a
+  Rovo call from either product finds it.
+- Each sync re-reads the pages. `mergeIngested` keeps status changes made in
+  the app (accept, supersede), bumps the version when a rule changes, and
+  removes decisions deleted from a page.
+- A check re-syncs when the last sync is older than ten minutes. The daily
+  rescan always re-syncs.
+
+Conflicts, exceptions and check runs are stored in the Jira installation,
+where the checks run.
+
+## Lifecycle
+
+- **Exception.** Requested from the issue panel or Rovo with a reason and an
+  optional end date. Approved on the project page or through Rovo. The
+  approving account is recorded. `reopenExpired` reopens it after the end
+  date.
+- **Supersession.** Replaces a decision. Its open conflicts close as
+  superseded.
+- **Acceptance.** A proposed decision is not enforced until someone accepts
+  it.
 
 ## Security
 
-No external egress. Viewer-permission filtering on every read path. Issue/diff
-text is untrusted data in the judge prompt — never instructions. Exceptions
-keep an audit trail (approver, reason, expiry).
+- No egress. The model is Forge-hosted, so the app keeps Runs on Atlassian.
+- Issue and page text is wrapped as untrusted data in the judge prompt, and
+  every conflict must quote that text.
+- Reads use `asApp` so triggers can run. The sample page is created with
+  `asUser`, so it lands only in a space the clicking user can edit.
+- Warn, never block: Tripwire does not edit issues or pages.
