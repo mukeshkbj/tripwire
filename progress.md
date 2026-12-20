@@ -86,7 +86,7 @@ shows both development installs up to date.
    (DEPLOY_CHECKLIST.md). Forge commands need FORGE_EMAIL/FORGE_API_TOKEN
    again: request a new secret, because the old files are deleted.
 2. Make the GitHub repo public (separate OK).
-3. Record the video; fill [INSTALL_LINK], [REPO_URL], [VIDEO_URL].
+3. Record the video; fill [INSTALL_LINK], https://github.com/mukeshkbj/tripwire, [VIDEO_URL].
 4. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
 
 Not verified live: `rovo:mcp` external connection (needs an admin toggle);

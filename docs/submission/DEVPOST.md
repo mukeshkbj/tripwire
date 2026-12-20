@@ -19,7 +19,7 @@ Best use of Rovo Agents (rovo:agent with actions).
 ## Links
 
 - Video: `[VIDEO_URL]`
-- Repository: `[REPO_URL]`
+- Repository: `https://github.com/mukeshkbj/tripwire`
 - Installation link: `[INSTALL_LINK]`
 - Test guide: `docs/submission/TESTING.md` in the repository
 
