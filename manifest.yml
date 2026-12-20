@@ -68,7 +68,8 @@ modules:
       actionVerb: GET
       description: |
         List conflicts between Jira issues and decisions, with evidence, status and any
-        exception request. Without a status, returns open and excepted conflicts.
+        exception request. Without a status, returns open and excepted conflicts. With an
+        issue key, also returns the issue's last check (time, verdict, decisions in scope).
       inputs:
         status:
           title: Status
@@ -85,9 +86,9 @@ modules:
       function: request-exception-fn
       actionVerb: CREATE
       description: |
-        Ask the decision owner for an exception to an open conflict. Records the reason,
-        an optional end date and the requesting user. The owner approves it on the
-        Tripwire Decisions project page.
+        Ask for an exception to an open conflict. Records the reason, an optional end
+        date and the requesting user. A Jira admin or project admin approves it on the
+        Tripwire Decisions project page or with approve-exception.
       inputs:
         conflictId:
           title: Conflict id
@@ -108,7 +109,7 @@ modules:
       name: Approve an exception
       function: approve-exception-fn
       actionVerb: UPDATE
-      description: Approve a pending exception request. The conflict closes as excepted until the end date. Records the approving user.
+      description: Approve a pending exception request (Jira admins and project admins only). The conflict closes as excepted until the end date. Records the approving user.
       inputs:
         conflictId:
           title: Conflict id
@@ -119,7 +120,7 @@ modules:
       name: Accept a decision
       function: confirm-decision-fn
       actionVerb: UPDATE
-      description: Accept a proposed decision so Tripwire starts checking work against it.
+      description: Accept a proposed decision so Tripwire starts checking work against it (Jira admins only).
       inputs:
         id:
           title: Decision id
@@ -130,7 +131,7 @@ modules:
       name: Supersede a decision
       function: supersede-decision-fn
       actionVerb: UPDATE
-      description: Replace a decision with a new one. Open conflicts against the old decision close as superseded.
+      description: Replace a decision with a new one that keeps its scope (Jira admins only). Open conflicts against the old decision close as superseded.
       inputs:
         decisionId:
           title: Old decision id
@@ -240,11 +241,10 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:jira-user
     - read:page:confluence
     - read:space:confluence
     - write:page:confluence
-    - write:label:confluence
-    - search:confluence
     - storage:app
 app:
   runtime:

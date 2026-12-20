@@ -11,6 +11,12 @@ export function ago(iso?: string | null): string {
   return `${Math.round(hours / 24)} d ago`;
 }
 
+/** Macro config may hold a select value as { label, value }. */
+export function plainValue(v: unknown): string {
+  if (v && typeof v === 'object' && 'value' in v) return String((v as { value: unknown }).value);
+  return v == null ? '' : String(v);
+}
+
 const DECISION_STATUS = {
   accepted: ['success', 'Accepted'],
   proposed: ['new', 'Proposed'],
@@ -49,6 +55,7 @@ export interface ConflictView {
   targetId: string;
   verdict: 'conflicts' | 'unclear';
   evidence: string;
+  why?: string;
   status: keyof typeof CONFLICT_STATUS;
   title: string;
   rule: string;

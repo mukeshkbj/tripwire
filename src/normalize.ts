@@ -17,17 +17,25 @@ export function adfText(node: unknown): string {
   return [n.text ?? '', ...(n.content ?? []).map(adfText)].join(' ').trim();
 }
 
+const PATH = /(?:^|[\s`'"(])((?:[\w.-]+\/)+[\w.*-]+)/g;
+
+/** Path-like tokens such as services/payments/cache.ts, so file-glob scopes can match issue text. */
+export function filePathsIn(text: string): string[] {
+  return [...new Set([...text.matchAll(PATH)].map((m) => m[1].replace(/[.,;:]+$/, '')))];
+}
+
 export function summarizeIssue(issue: JiraIssueLike): ChangeSummary {
   const f = issue.fields ?? {};
+  const text = [f.summary ?? '', adfText(f.description)].filter(Boolean).join('\n');
   return {
     targetType: 'issue',
     targetId: issue.key,
     project: f.project?.key,
     components: (f.components ?? []).map((c) => c.name),
     labels: f.labels ?? [],
-    filePaths: [],
+    filePaths: filePathsIn(text),
     dependencies: [],
-    text: [f.summary ?? '', adfText(f.description)].filter(Boolean).join('\n'),
+    text,
   };
 }
 
@@ -37,7 +45,7 @@ export function summarizeAgentCall(callId: string, description: string): ChangeS
     targetId: callId,
     components: [],
     labels: [],
-    filePaths: [],
+    filePaths: filePathsIn(description),
     dependencies: [],
     text: description,
   };

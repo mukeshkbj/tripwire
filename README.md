@@ -20,16 +20,20 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
    more decision pages, or creates a sample register in one click.
 3. **Check.** When an issue is created or its summary, description, labels or
    components change, Tripwire:
-   - finds the decisions whose scope matches (deterministic index, no AI);
+   - finds the decisions whose scope matches (deterministic index, no AI).
+     Projects, components and labels come from the issue fields; dependencies,
+     file paths and keywords are matched in the issue text;
    - asks the Forge-hosted Claude model to judge each candidate, quoting the
      words of the issue that conflict;
-   - drops any "conflict" whose quote does not appear in the issue text.
+   - downgrades any "conflict" whose quote does not appear in the issue text
+     to "needs a look", and drops the unsupported quote.
 4. **Surface.** The **Tripwire** issue panel shows the verdict, rule, evidence,
    owner and a link to the decision. If the model cannot run, the panel says
    "Check unavailable" instead of showing a false "clear".
 5. **Resolve.** Change the issue (the conflict resolves on the next check), or
-   request an exception with a reason and an end date. The owner approves it on
-   the project page. Expired exceptions reopen in the daily rescan.
+   request an exception with a reason and an end date. A Jira admin or project
+   admin approves it on the project page. Expired exceptions reopen in the
+   daily rescan.
 6. **Ask.** The **Tripwire** Rovo agent answers "is it OK to add Redis to
    payments?" with the decision, the owner and the options. The same actions
    are exposed as `rovo:mcp` tools for coding agents (see `SKILL.md`).

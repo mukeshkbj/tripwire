@@ -42,7 +42,16 @@ export interface DecisionInput {
   keywords?: unknown;
 }
 
+/** Ids become storage keys and appear in URLs and prompts: letters, digits, dot, dash, underscore. */
+export const DECISION_ID = /^[A-Z][A-Z0-9._-]{0,63}$/;
+
+export function normalizeId(raw: unknown): string {
+  return String(plain(raw) ?? '').trim().toUpperCase();
+}
+
 export function parseDecision(input: DecisionInput): Decision {
+  const id = normalizeId(input.id);
+  if (!DECISION_ID.test(id)) throw new Error(`invalid decision id: "${id}" (use letters, digits and dashes, like DEC-11)`);
   const title = str(input.title);
   const rule = str(input.rule);
   const owner = str(input.owner);
@@ -60,7 +69,7 @@ export function parseDecision(input: DecisionInput): Decision {
     keywords: list(input.keywords),
   };
   return {
-    id: input.id,
+    id,
     title,
     rule,
     rationale: str(input.rationale),

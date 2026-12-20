@@ -6,6 +6,8 @@ minutes. Every step uses demo data only.
 ## What you need
 
 - An Atlassian Cloud site with Jira and Confluence, where you are a site admin.
+  Changing the register and approving exceptions need Jira admin or project
+  admin rights.
 - Rovo on the site, for step 6 only.
 - The installation link from the Devpost entry: `[INSTALL_LINK]`
 
@@ -69,7 +71,7 @@ longer mentions Redis, then click **Check again**.
 
 ## 6. Ask the Rovo agent
 
-1. In Jira, open Rovo chat and pick the **Tripwire** agent.
+1. In Jira (not Confluence), open Rovo chat and pick the **Tripwire** agent.
 2. Ask: `Is it OK to add Redis to the payments service?`
    The agent cites DEC-9, the rule, the owner and the decision link, and
    offers the options.

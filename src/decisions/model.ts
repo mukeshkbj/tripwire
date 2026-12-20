@@ -55,6 +55,7 @@ export interface Conflict {
   verdict: 'conflicts' | 'unclear';
   evidence: string;
   status: ConflictStatus;
+  why?: string;
   resolvedBy?: string;
 }
 
@@ -69,6 +70,7 @@ export interface ExceptionRecord {
 export interface CheckRun {
   targetId: string;
   at: string;
-  status: 'clear' | 'conflicts' | 'unclear' | 'unavailable' | 'no-applicable-decisions';
+  status: 'clear' | 'conflicts' | 'unclear' | 'unavailable' | 'no-applicable-decisions' | 'no-register';
+  unavailableDecisionIds?: string[];
   decisionIds: string[];
 }

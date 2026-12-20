@@ -40,4 +40,10 @@ describe('parseDecision', () => {
     const d = parseDecision({ id: 'X', title: 't', rule: 'r', owner: 'o', status: { label: 'accepted', value: 'accepted' } });
     expect(d.status).toBe('accepted');
   });
+
+  it('normalizes ids to upper case and rejects unsafe ids', () => {
+    expect(parseDecision({ id: ' dec-9 ', title: 't', rule: 'r', owner: 'o' }).id).toBe('DEC-9');
+    expect(() => parseDecision({ id: 'DEC/9', title: 't', rule: 'r', owner: 'o' })).toThrow('invalid decision id');
+    expect(() => parseDecision({ id: '', title: 't', rule: 'r', owner: 'o' })).toThrow('invalid decision id');
+  });
 });

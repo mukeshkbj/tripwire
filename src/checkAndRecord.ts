@@ -18,7 +18,7 @@ export interface CheckFinding {
 }
 
 export interface CheckReport {
-  status: OutcomeSummary['status'];
+  status: OutcomeSummary['status'] | 'no-register';
   checkedAt: string;
   decisionsInRegister: number;
   checkedDecisionIds: string[];
@@ -34,6 +34,16 @@ export const conflictId = (decisionId: string, targetId: string) => `tw-${decisi
  */
 export async function checkChange(change: ChangeSummary, record: boolean): Promise<CheckReport> {
   const decisions = await currentDecisions();
+  if (decisions.length === 0) {
+    return {
+      status: 'no-register',
+      checkedAt: new Date().toISOString(),
+      decisionsInRegister: 0,
+      checkedDecisionIds: [],
+      unavailableDecisionIds: [],
+      findings: [],
+    };
+  }
   const outcome = await runCheck(change, buildScopeIndex(decisions), forgeLlm);
   const summary = summarizeOutcome(outcome);
   const report: CheckReport = {
@@ -65,6 +75,7 @@ export async function checkChange(change: ChangeSummary, record: boolean): Promi
     targetId: change.targetId,
     verdict: f.verdict,
     evidence: f.evidence,
+    why: f.why ?? undefined,
     status: 'open',
   }));
   const existing = (await store.listConflicts()).filter((c) => c.targetId === change.targetId);
@@ -74,6 +85,7 @@ export async function checkChange(change: ChangeSummary, record: boolean): Promi
     at: report.checkedAt,
     status: report.status,
     decisionIds: report.checkedDecisionIds,
+    unavailableDecisionIds: report.unavailableDecisionIds,
   });
   return report;
 }

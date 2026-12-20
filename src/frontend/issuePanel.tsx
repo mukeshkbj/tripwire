@@ -20,10 +20,9 @@ import { ago, ConflictStatus, type ConflictView } from './shared';
 
 interface IssueData {
   issueKey: string;
-  run: { at: string; status: string; decisionIds: string[] } | null;
+  run: { at: string; status: string; decisionIds: string[]; unavailableDecisionIds?: string[] } | null;
   conflicts: ConflictView[];
   decisionsInRegister: number;
-  sourcesConfigured: boolean;
 }
 
 const card = xcss({
@@ -47,6 +46,7 @@ const RUN_STATUS: Record<string, [React.ComponentProps<typeof Lozenge>['appearan
   unavailable: ['default', 'Check unavailable'],
   clear: ['success', 'Clear'],
   'no-applicable-decisions': ['success', 'No decision applies'],
+  'no-register': ['default', 'No decisions connected'],
 };
 
 function ExceptionForm({ conflictId, onDone }: { conflictId: string; onDone: () => void }) {
@@ -56,10 +56,15 @@ function ExceptionForm({ conflictId, onDone }: { conflictId: string; onDone: () 
   const [saving, setSaving] = useState(false);
   const submit = async () => {
     setSaving(true);
-    const res = (await invoke('requestException', { conflictId, reason, expiry })) as { error?: string };
-    setSaving(false);
-    if (res.error) setError(res.error);
-    else onDone();
+    try {
+      const res = (await invoke('requestException', { conflictId, reason, expiry })) as { error?: string };
+      if (res.error) setError(res.error);
+      else onDone();
+    } catch {
+      setError('The request was not sent. Try again.');
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Stack space="space.100">
@@ -93,6 +98,11 @@ function ConflictCard({ c, onChange }: { c: ConflictView; onChange: () => void }
           </Text>
         </Inline>
         <Text>{c.rule}</Text>
+        {c.why && (
+          <Text size="small" color="color.text.subtle">
+            {c.why}
+          </Text>
+        )}
         {c.evidence && (
           <Stack space="space.050">
             <Text size="small" color="color.text.subtle">
@@ -152,19 +162,34 @@ function App() {
   const [error, setError] = useState<string | null>(null);
 
   const load = async (fn: 'getIssue' | 'recheck') => {
-    if (!issueKey) return;
     setBusy(true);
     setError(null);
     try {
-      setData((await invoke(fn, { issueKey })) as IssueData);
-    } catch (e) {
+      const next = (await invoke(fn)) as IssueData;
+      setData(next);
+      return next;
+    } catch {
       setError(fn === 'recheck' ? 'The check did not finish. Try again in a minute.' : 'Tripwire could not load this issue.');
+      return null;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   useEffect(() => {
-    load('getIssue');
+    if (!issueKey) return;
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    load('getIssue').then((first) => {
+      if (cancelled || !first || first.run) return;
+      for (const ms of [8000, 20000]) {
+        timers.push(setTimeout(() => !cancelled && load('getIssue'), ms));
+      }
+    });
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
   }, [issueKey]);
 
   if (!data) return error ? <SectionMessage appearance="error">{error}</SectionMessage> : <Spinner label="Loading Tripwire" />;
@@ -201,15 +226,17 @@ function App() {
         </Button>
       </Inline>
       {error && <SectionMessage appearance="error">{error}</SectionMessage>}
-      {data.run?.status === 'unavailable' && (
+      {(data.run?.unavailableDecisionIds?.length ?? 0) > 0 && (
         <SectionMessage appearance="warning" title="The AI reviewer could not run">
-          <Text>Some decisions in scope were not judged. Treat this issue as unchecked, not as clear, and check again later.</Text>
+          <Text>
+            {`${data.run?.unavailableDecisionIds?.join(', ')} could not be judged. Treat this issue as unchecked against them, not as clear, and check again later.`}
+          </Text>
         </SectionMessage>
       )}
       {shown.map((c) => (
         <ConflictCard key={c.id} c={c} onChange={() => load('getIssue')} />
       ))}
-      {data.run && shown.length === 0 && data.run.status !== 'unavailable' && (
+      {data.run && shown.length === 0 && !['unavailable', 'no-register'].includes(data.run.status) && (
         <Text color="color.text.subtle">
           {data.run.decisionIds.length === 0
             ? 'No recorded decision covers this work.'

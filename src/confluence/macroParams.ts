@@ -12,10 +12,12 @@ interface AdfNode {
   content?: AdfNode[];
 }
 
+const EXTENSION_TYPES = new Set(['extension', 'inlineExtension', 'bodiedExtension']);
+
 /** Forge macros are keyed `<appId>/<envId>/static/<moduleKey>`; the bare key is accepted too. */
 function isDecisionMacro(node: AdfNode): boolean {
   const key = node.attrs?.extensionKey ?? '';
-  return node.type === 'extension' && (key === MACRO_KEY || key.endsWith(`/static/${MACRO_KEY}`));
+  return EXTENSION_TYPES.has(node.type ?? '') && (key === MACRO_KEY || key.endsWith(`/static/${MACRO_KEY}`));
 }
 
 function walk(node: AdfNode, out: Record<string, unknown>[]): void {

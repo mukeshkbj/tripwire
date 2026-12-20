@@ -17,21 +17,22 @@ export async function onIssueEvent(event: IssueEvent) {
   if (!key) return;
   const items = event.changelog?.items;
   if (items && !items.some((i) => CHECKED_FIELDS.has(i.field ?? ''))) return;
-  await checkChange(summarizeIssue(await fetchIssue(key)), true);
+  const issue = await fetchIssue(key);
+  if (issue) await checkChange(summarizeIssue(issue), true);
 }
 
-/** Daily: re-sync decisions, reopen conflicts whose exception expired, re-check issues with open conflicts. */
+/** Daily: re-sync decisions, reopen expired exceptions, re-check issues with open conflicts. */
 export async function rescan() {
   await syncDecisions().catch((e) => console.error(`tripwire: rescan sync failed: ${e}`));
   const today = new Date().toISOString().slice(0, 10);
   const reopened = reopenExpired(await store.listConflicts('excepted'), await store.listExceptions(), today);
   await Promise.all(reopened.map(store.saveConflict));
-  const targets = new Set(
-    (await store.listConflicts('open')).filter((c) => c.targetType === 'issue').map((c) => c.targetId)
-  );
-  for (const key of targets) {
+  const open = (await store.listConflicts('open')).filter((c) => c.targetType === 'issue');
+  for (const key of new Set(open.map((c) => c.targetId))) {
     try {
-      await checkChange(summarizeIssue(await fetchIssue(key)), true);
+      const issue = await fetchIssue(key);
+      if (issue) await checkChange(summarizeIssue(issue), true);
+      else await Promise.all(open.filter((c) => c.targetId === key).map((c) => store.saveConflict({ ...c, status: 'resolved' })));
     } catch (e) {
       console.error(`tripwire: rescan failed for ${key}: ${e}`);
     }

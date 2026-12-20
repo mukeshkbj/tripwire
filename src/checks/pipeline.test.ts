@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runCheck, summarizeOutcome, VerdictLLM } from './pipeline';
+import { JUDGE_CONCURRENCY, runCheck, summarizeOutcome, VerdictLLM } from './pipeline';
 import { buildScopeIndex } from '../decisions/scopeIndex';
 import type { ChangeSummary, Decision, VerdictResult } from '../decisions/model';
 
@@ -88,5 +88,22 @@ describe('pipeline', () => {
       })
     );
     expect(summarizeOutcome(out).status).toBe('conflicts');
+  });
+
+  it('never runs more than JUDGE_CONCURRENCY judgements at once and keeps order', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => decision(`DEC-${i + 1}`, {}));
+    let running = 0;
+    let peak = 0;
+    const slow: VerdictLLM = {
+      judge: async () => {
+        peak = Math.max(peak, ++running);
+        await new Promise((r) => setTimeout(r, 5));
+        running--;
+        return { verdict: 'complies', quote: '', confidence: 'high' };
+      },
+    };
+    const out = await runCheck(change({ text: 'anything' }), buildScopeIndex(many), slow);
+    expect(peak).toBe(JUDGE_CONCURRENCY);
+    expect(out.checks.map((c) => c.decision.id)).toEqual(many.map((d) => d.id));
   });
 });

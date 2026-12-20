@@ -14,7 +14,7 @@ import ForgeReconciler, {
   useConfig,
   xcss,
 } from '@forge/react';
-import { DecisionStatus } from './shared';
+import { DecisionStatus, plainValue } from './shared';
 
 type Config = Partial<Record<
   'id' | 'title' | 'rule' | 'rationale' | 'status' | 'owner' | 'reviewDate' | 'projects' | 'components' | 'labels' | 'fileGlobs' | 'dependencies' | 'keywords',
@@ -52,7 +52,9 @@ function View() {
     ...list(c.fileGlobs).map((v) => `path: ${v}`),
     ...list(c.keywords).map((v) => `keyword: ${v}`),
   ];
-  const status = (STATUSES as readonly string[]).includes(c.status ?? '') ? (c.status as (typeof STATUSES)[number]) : 'proposed';
+  const raw = plainValue(c.status);
+  const status = (STATUSES as readonly string[]).includes(raw) ? (raw as (typeof STATUSES)[number]) : 'proposed';
+  const tracked = Boolean(c.id && c.title && c.owner);
   return (
     <Box xcss={card}>
       <Stack space="space.100">
@@ -65,6 +67,9 @@ function View() {
         </Inline>
         <Text size="large">{c.rule}</Text>
         {c.rationale && <Text color="color.text.subtle">Why: {c.rationale}</Text>}
+        {!tracked && (
+          <Text color="color.text.warning">Not tracked by Tripwire yet: add an id, a title and an owner.</Text>
+        )}
         {scope.length > 0 && (
           <TagGroup>
             {scope.map((s) => (
@@ -103,6 +108,7 @@ function Config() {
       <Stack space="space.050">
         <Label labelFor="status">Status</Label>
         <Select id="status" name="status" options={STATUSES.map((s) => ({ label: s, value: s }))} />
+        <Text size="small" color="color.text.subtle">Proposed decisions are not enforced until someone accepts them.</Text>
       </Stack>
       <Field name="owner" label="Owner" required />
       <Field name="reviewDate" label="Review date" hint="2027-06-30" />

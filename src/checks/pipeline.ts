@@ -2,6 +2,9 @@ import type { ChangeSummary, Decision, VerdictResult } from '../decisions/model'
 import { candidateDecisions, ScopeIndex } from '../decisions/scopeIndex';
 import { applyEvidenceGate } from './evidenceGate';
 
+/** Parallel model calls per check; keeps a busy register under Forge LLM rate limits. */
+export const JUDGE_CONCURRENCY = 3;
+
 export interface VerdictLLM {
   judge(change: ChangeSummary, decision: Decision): Promise<VerdictResult>;
 }
@@ -23,12 +26,16 @@ export async function runCheck(
 ): Promise<CheckOutcome> {
   const candidates = candidateDecisions(index, change);
   if (candidates.length === 0) return { status: 'no-applicable-decisions', checks: [] };
-  const checks = await Promise.all(
-    candidates.map(async (decision) => ({
-      decision,
-      result: applyEvidenceGate(await llm.judge(change, decision), change.text),
-    }))
-  );
+  const checks: DecisionCheck[] = new Array(candidates.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < candidates.length) {
+      const i = next++;
+      const decision = candidates[i];
+      checks[i] = { decision, result: applyEvidenceGate(await llm.judge(change, decision), change.text) };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JUDGE_CONCURRENCY, candidates.length) }, worker));
   return { status: 'checked', checks };
 }
 

@@ -1,13 +1,7 @@
 import Resolver from '@forge/resolver';
 import { getAppContext } from '@forge/api';
-import { createPage, fetchIssue, labelPage, listSpaces } from './api';
-import {
-  approveException,
-  conflictsView,
-  decisionsWithCounts,
-  requestException,
-  setDecisionStatus,
-} from './actions';
+import { canGovern, createPage, fetchIssue, listSpaces, userCanReadPage } from './api';
+import { acceptDecision, approveException, conflictsView, decisionsWithCounts, requestException } from './actions';
 import { checkChange } from './checkAndRecord';
 import { parsePageRef } from './confluence/pageRef';
 import { summarizeIssue } from './normalize';
@@ -15,99 +9,124 @@ import { samplePageAdf } from './sample';
 import * as store from './store';
 import { syncDecisions } from './sync';
 
-type Req = { payload: Record<string, unknown>; context: { accountId?: string } };
+interface Req {
+  payload: Record<string, unknown>;
+  context: {
+    accountId?: string;
+    extension?: { issue?: { key?: string }; project?: { key?: string } };
+  };
+}
 
 const text = (v: unknown) => (v == null ? '' : String(v).trim());
-const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const NOT_ALLOWED = { error: 'Only a Jira admin or an admin of this project can change the register.' };
 
 function issueKey(req: Req): string {
-  const key = text(req.payload.issueKey);
-  if (!ISSUE_KEY.test(key)) throw new Error('invalid issue key');
+  const key = req.context.extension?.issue?.key;
+  if (!key) throw new Error('no issue in context');
   return key;
 }
 
 const panel = new Resolver();
 
 async function issueView(key: string) {
-  const [run, conflicts, sync, decisions] = await Promise.all([
+  const [run, conflicts, decisions] = await Promise.all([
     store.getCheckRun(key),
     conflictsView({ targetId: key }),
-    store.getSyncState(),
     store.listDecisions(),
   ]);
-  return { issueKey: key, run, conflicts, decisionsInRegister: decisions.length, sourcesConfigured: sync.pageIds.length > 0 };
+  return { issueKey: key, run, conflicts, decisionsInRegister: decisions.length };
 }
 
 panel.define('getIssue', async (req: Req) => issueView(issueKey(req)));
 
 panel.define('recheck', async (req: Req) => {
   const key = issueKey(req);
-  await checkChange(summarizeIssue(await fetchIssue(key)), true);
+  const issue = await fetchIssue(key);
+  if (issue) await checkChange(summarizeIssue(issue), true);
   return issueView(key);
 });
 
-panel.define('requestException', async (req: Req) =>
-  requestException(text(req.payload.conflictId), text(req.payload.reason), text(req.payload.expiry), req.context.accountId ?? 'unknown')
-);
+panel.define('requestException', async (req: Req) => {
+  const conflictId = text(req.payload.conflictId);
+  if (!conflictId.endsWith(`-${issueKey(req)}`)) return { error: 'That conflict belongs to another issue.' };
+  return requestException(conflictId, text(req.payload.reason), text(req.payload.expiry), req.context.accountId ?? 'unknown');
+});
 
 const register = new Resolver();
 
-async function registerView() {
-  const [decisions, conflicts, sync] = await Promise.all([
-    decisionsWithCounts(),
-    conflictsView(),
+const projectKey = (req: Req) => req.context.extension?.project?.key;
+
+async function registerView(req: Req) {
+  const decisions = await decisionsWithCounts();
+  const [conflicts, sync, canEdit] = await Promise.all([
+    conflictsView({ projectKey: projectKey(req) }),
     store.getSyncState(),
+    canGovern(projectKey(req)),
   ]);
-  return { decisions, conflicts, sync };
+  return { decisions, conflicts, sync, canEdit };
+}
+
+async function governed<T>(req: Req, fn: () => Promise<T>) {
+  if (!(await canGovern(projectKey(req)))) return NOT_ALLOWED;
+  return fn();
 }
 
 register.define('getRegister', registerView);
 
-register.define('syncNow', async () => {
-  const report = await syncDecisions();
-  return { ...(await registerView()), report };
+register.define('syncNow', async (req: Req) => {
+  await syncDecisions();
+  return registerView(req);
 });
 
-register.define('addSource', async (req: Req) => {
-  const id = parsePageRef(text(req.payload.ref));
-  if (!id) return { error: 'Paste a Confluence page link or page id.' };
+async function connect(req: Req, pageId: string) {
   const state = await store.getSyncState();
-  await store.saveSyncState({ ...state, pageIds: [...new Set([...state.pageIds, id])] });
-  const report = await syncDecisions();
-  return { ...(await registerView()), report };
-});
+  await store.saveSyncState({ ...state, pageIds: [...new Set([...state.pageIds, pageId])] });
+  await syncDecisions();
+  return registerView(req);
+}
 
-register.define('removeSource', async (req: Req) => {
-  const id = text(req.payload.pageId);
-  const state = await store.getSyncState();
-  await store.saveSyncState({ ...state, pageIds: state.pageIds.filter((p) => p !== id) });
-  return registerView();
-});
+register.define('addSource', (req: Req) =>
+  governed(req, async () => {
+    const id = parsePageRef(text(req.payload.ref));
+    if (!id) return { error: 'Paste a Confluence page link or page id.' };
+    if (!(await userCanReadPage(id))) return { error: 'You cannot view that page, or it does not exist.' };
+    return connect(req, id);
+  })
+);
+
+register.define('removeSource', (req: Req) =>
+  governed(req, async () => {
+    const id = text(req.payload.pageId);
+    const state = await store.getSyncState();
+    await store.saveSyncState({ ...state, pageIds: state.pageIds.filter((p) => p !== id) });
+    await syncDecisions();
+    return registerView(req);
+  })
+);
 
 register.define('listSpaces', async () => ({ spaces: await listSpaces() }));
 
-register.define('createSamplePage', async (req: Req) => {
-  const spaceId = text(req.payload.spaceId);
-  if (!spaceId) return { error: 'Pick a Confluence space.' };
-  const app = getAppContext();
-  const adf = samplePageAdf({
-    appId: app.appAri.appId,
-    environmentId: app.environmentAri.environmentId,
-    environmentType: app.environmentType,
-  });
-  const page = await createPage(spaceId, `Tripwire decisions ${new Date().toISOString().slice(0, 10)}`, adf);
-  await labelPage(page.id).catch((e) => console.warn(`tripwire: could not label sample page: ${e}`));
-  const state = await store.getSyncState();
-  await store.saveSyncState({ ...state, pageIds: [...new Set([...state.pageIds, page.id])] });
-  const report = await syncDecisions();
-  return { ...(await registerView()), report, page };
-});
+register.define('createSamplePage', (req: Req) =>
+  governed(req, async () => {
+    const spaceId = text(req.payload.spaceId);
+    if (!spaceId) return { error: 'Pick a Confluence space.' };
+    const app = getAppContext();
+    const adf = samplePageAdf({
+      appId: app.appAri.appId,
+      environmentId: app.environmentAri.environmentId,
+      environmentType: app.environmentType,
+    });
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const page = await createPage(spaceId, `Tripwire decisions (sample) ${stamp}`, adf);
+    return { ...(await connect(req, page.id)), page };
+  })
+);
 
 register.define('approveException', async (req: Req) =>
   approveException(text(req.payload.conflictId), req.context.accountId ?? 'unknown')
 );
 
-register.define('confirmDecision', async (req: Req) => setDecisionStatus(text(req.payload.id), 'accepted'));
+register.define('acceptDecision', async (req: Req) => acceptDecision(text(req.payload.id), projectKey(req)));
 
 export const issuePanelHandler = panel.getDefinitions();
 export const registerHandler = register.getDefinitions();

@@ -1,5 +1,6 @@
 import { kvs as storage, WhereConditions } from '@forge/kvs';
-import type { CheckRun, Conflict, Decision, DecisionStatus, ExceptionRecord } from './decisions/model';
+import type { StatusOverride } from './decisions/merge';
+import type { CheckRun, Conflict, Decision, ExceptionRecord } from './decisions/model';
 
 const DECISION = 'decision:';
 const CONFLICT = 'conflict:';
@@ -52,9 +53,8 @@ export interface SyncState {
 export const getSyncState = async () => (await getOne<SyncState>('config:sync')) ?? { pageIds: [] };
 export const saveSyncState = (s: SyncState) => storage.set('config:sync', s);
 
-export const getStatusOverrides = async () =>
-  (await getOne<Record<string, DecisionStatus>>('config:overrides')) ?? {};
+export const getStatusOverrides = async () => (await getOne<Record<string, StatusOverride>>('config:overrides')) ?? {};
 
-export async function setStatusOverride(id: string, status: DecisionStatus): Promise<void> {
-  await storage.set('config:overrides', { ...(await getStatusOverrides()), [id]: status });
+export async function setStatusOverride(id: string, override: StatusOverride): Promise<void> {
+  await storage.set('config:overrides', { ...(await getStatusOverrides()), [id]: override });
 }

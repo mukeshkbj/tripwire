@@ -5,22 +5,40 @@ export interface SupersedeResult {
   conflicts: Conflict[];
 }
 
+export interface Replacement {
+  id: string;
+  title: string;
+  rule: string;
+  owner: string;
+}
+
+/**
+ * Replace a decision. The replacement keeps the old decision's scope and
+ * source link, so it guards the same work; open conflicts close as superseded.
+ */
 export function supersede(
   decisions: Decision[],
   conflicts: Conflict[],
   decisionId: string,
-  replacement: Decision
+  replacement: Replacement
 ): SupersedeResult {
-  const outDecisions = decisions.map((d) =>
-    d.id === decisionId ? { ...d, status: 'superseded' as const } : d
-  );
-  if (!outDecisions.some((d) => d.id === replacement.id)) {
-    outDecisions.push({ ...replacement, supersedes: decisionId });
-  }
-  const outConflicts = conflicts.map((c) =>
-    c.decisionId === decisionId && c.status === 'open'
-      ? { ...c, status: 'superseded' as const }
-      : c
-  );
-  return { decisions: outDecisions, conflicts: outConflicts };
+  const old = decisions.find((d) => d.id === decisionId);
+  if (!old) throw new Error(`decision not found: ${decisionId}`);
+  if (replacement.id === decisionId) throw new Error('the replacement needs a new id');
+  if (decisions.some((d) => d.id === replacement.id)) throw new Error(`decision ${replacement.id} already exists`);
+  const next: Decision = {
+    ...replacement,
+    status: 'accepted',
+    version: 1,
+    scope: old.scope,
+    sourceUrl: old.sourceUrl,
+    supersedes: decisionId,
+    origin: 'app',
+  };
+  return {
+    decisions: [...decisions.map((d) => (d.id === decisionId ? { ...d, status: 'superseded' as const } : d)), next],
+    conflicts: conflicts.map((c) =>
+      c.decisionId === decisionId && c.status === 'open' ? { ...c, status: 'superseded' as const } : c
+    ),
+  };
 }

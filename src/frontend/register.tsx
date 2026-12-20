@@ -40,7 +40,7 @@ interface RegisterData {
   decisions: DecisionRow[];
   conflicts: ConflictView[];
   sync: { pageIds: string[]; lastSyncAt?: string; lastError?: string };
-  report?: { pages: { id: string; title?: string; url?: string; decisions?: number; error?: string }[] };
+  canEdit: boolean;
   error?: string;
 }
 
@@ -48,6 +48,7 @@ const panel = xcss({ paddingBlock: 'space.200' });
 
 function Setup({ onData }: { onData: (d: RegisterData) => void }) {
   const [spaces, setSpaces] = useState<{ label: string; value: string }[] | null>(null);
+  const [spacesError, setSpacesError] = useState(false);
   const [space, setSpace] = useState<string | null>(null);
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState<'sample' | 'connect' | null>(null);
@@ -59,7 +60,10 @@ function Setup({ onData }: { onData: (d: RegisterData) => void }) {
         const list = (r as { spaces: { id: string; key: string; name: string }[] }).spaces;
         setSpaces(list.map((s) => ({ label: `${s.name} (${s.key})`, value: s.id })));
       })
-      .catch(() => setSpaces([]));
+      .catch(() => {
+        setSpaces([]);
+        setSpacesError(true);
+      });
   }, []);
 
   const run = async (kind: 'sample' | 'connect') => {
@@ -71,10 +75,11 @@ function Setup({ onData }: { onData: (d: RegisterData) => void }) {
         : await invoke('addSource', { ref })) as RegisterData;
       if (res.error) setError(res.error);
       else onData(res);
-    } catch (e) {
+    } catch {
       setError('That did not work. Check that you can edit the chosen Confluence space, then try again.');
+    } finally {
+      setBusy(null);
     }
-    setBusy(null);
   };
 
   return (
@@ -103,13 +108,16 @@ function Setup({ onData }: { onData: (d: RegisterData) => void }) {
             {busy === 'sample' ? 'Creating…' : 'Create sample register'}
           </Button>
         </Inline>
+        {spacesError && (
+          <Text color="color.text.danger">
+            Tripwire could not list your Confluence spaces. Check that the app is installed in Confluence, then reload
+            this page.
+          </Text>
+        )}
       </Stack>
       <Stack space="space.100">
         <Heading size="small">Or connect an existing page</Heading>
-        <Text>
-          Paste the link to a page that contains Tripwire Decision macros. Pages labelled tripwire-decisions are found
-          automatically.
-        </Text>
+        <Text>Paste the link to a Confluence page that contains Tripwire Decision macros.</Text>
         <Label labelFor="ref">Confluence page link</Label>
         <Inline space="space.100" alignBlock="end">
           <Box xcss={xcss({ width: '320px' })}>
@@ -125,7 +133,7 @@ function Setup({ onData }: { onData: (d: RegisterData) => void }) {
   );
 }
 
-function DecisionsTable({ data, onConfirm }: { data: RegisterData; onConfirm: (id: string) => void }) {
+function DecisionsTable({ data, onAccept }: { data: RegisterData; onAccept: (id: string) => void }) {
   return (
     <DynamicTable
       caption="Decisions"
@@ -174,8 +182,8 @@ function DecisionsTable({ data, onConfirm }: { data: RegisterData; onConfirm: (i
           {
             key: 'actions',
             content:
-              d.status === 'proposed' ? (
-                <Button appearance="subtle" onClick={() => onConfirm(d.id)}>
+              d.status === 'proposed' && data.canEdit ? (
+                <Button appearance="subtle" onClick={() => onAccept(d.id)}>
                   Accept
                 </Button>
               ) : (
@@ -204,7 +212,7 @@ function ConflictsTable({ data, onApprove }: { data: RegisterData; onApprove: (i
         ],
       }}
       rows={rows.map((c) => {
-        const pending = c.exception && !c.exception.approver;
+        const pending = c.status === 'open' && c.exception && !c.exception.approver;
         return {
           key: c.id,
           cells: [
@@ -221,14 +229,14 @@ function ConflictsTable({ data, onApprove }: { data: RegisterData; onApprove: (i
                     <Text size="small" color="color.text.subtle">
                       Requested by
                     </Text>
-                    <User accountId={c.exception.requestedBy} />
+                    {c.exception.requestedBy === 'unknown' ? <Text size="small">unknown</Text> : <User accountId={c.exception.requestedBy} />}
                   </Inline>
                   {c.exception.expiry && (
                     <Text size="small" color="color.text.subtle">
                       Ends {c.exception.expiry}
                     </Text>
                   )}
-                  {pending && (
+                  {pending && data.canEdit && (
                     <Inline>
                       <Button appearance="primary" onClick={() => onApprove(c.id)}>
                         Approve
@@ -248,70 +256,83 @@ function ConflictsTable({ data, onApprove }: { data: RegisterData; onApprove: (i
   );
 }
 
-function Sources({ data, onData }: { data: RegisterData; onData: (d: RegisterData) => void }) {
+type Act = (fn: string, payload?: Record<string, unknown>) => Promise<boolean>;
+
+function Sources({ data, act }: { data: RegisterData; act: Act }) {
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
-    onData((await invoke('addSource', { ref })) as RegisterData);
-    setRef('');
+    if (await act('addSource', { ref })) setRef('');
     setBusy(false);
   };
   return (
     <Stack space="space.200">
-      <Text>
-        Decisions are read from these Confluence pages, plus any page labelled tripwire-decisions. Last sync{' '}
-        {ago(data.sync.lastSyncAt)}.
-      </Text>
-      {data.sync.lastError && (
-        <SectionMessage appearance="warning" title="Some pages could not be read">
-          <Text>{data.sync.lastError}</Text>
-          <Text>Check that the page exists and that the Tripwire app can view its space.</Text>
-        </SectionMessage>
-      )}
+      <Text>{`Decisions are read from these Confluence pages. Last sync ${ago(data.sync.lastSyncAt)}.`}</Text>
       <Stack space="space.100">
         {data.sync.pageIds.map((id) => (
           <Inline key={id} space="space.100" alignBlock="center">
-            <Text>Page {id}</Text>
-            <Button appearance="subtle" onClick={async () => onData((await invoke('removeSource', { pageId: id })) as RegisterData)}>
-              Disconnect
-            </Button>
+            <Text>{`Page ${id}`}</Text>
+            {data.canEdit && (
+              <Button appearance="subtle" onClick={() => act('removeSource', { pageId: id })}>
+                Disconnect
+              </Button>
+            )}
           </Inline>
         ))}
       </Stack>
-      <Label labelFor="new-source">Add a Confluence page</Label>
-      <Inline space="space.100" alignBlock="end">
-        <Box xcss={xcss({ width: '320px' })}>
-          <Textfield id="new-source" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Page link or id" />
-        </Box>
-        <Button isDisabled={!ref.trim() || busy} onClick={add}>
-          {busy ? 'Connecting…' : 'Connect page'}
-        </Button>
-      </Inline>
+      {data.canEdit && (
+        <Stack space="space.100">
+          <Label labelFor="new-source">Add a Confluence page</Label>
+          <Inline space="space.100" alignBlock="end">
+            <Box xcss={xcss({ width: '320px' })}>
+              <Textfield id="new-source" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Page link or id" />
+            </Box>
+            <Button isDisabled={!ref.trim() || busy} onClick={add}>
+              {busy ? 'Connecting…' : 'Connect page'}
+            </Button>
+          </Inline>
+        </Stack>
+      )}
     </Stack>
   );
 }
 
 function App() {
   const [data, setData] = useState<RegisterData | null>(null);
-  const [syncing, setSyncing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = async () => setData((await invoke('getRegister')) as RegisterData);
   useEffect(() => {
-    load().catch(() => setNotice('Tripwire could not load the register. Reload the page to try again.'));
+    invoke('getRegister')
+      .then((d) => setData(d as RegisterData))
+      .catch(() => setNotice('Tripwire could not load the register. Reload the page to try again.'));
   }, []);
 
-  const act = async (fn: string, payload: Record<string, unknown>) => {
-    const res = (await invoke(fn, payload)) as { error?: string };
-    setNotice(res.error ?? null);
-    await load();
+  /** Runs a resolver call, shows its error, and refreshes the register. True on success. */
+  const act: Act = async (fn, payload = {}) => {
+    setBusy(fn);
+    setNotice(null);
+    try {
+      const res = (await invoke(fn, payload)) as Partial<RegisterData> & { error?: string };
+      if (res.error) {
+        setNotice(res.error);
+        return false;
+      }
+      setData(res.decisions ? (res as RegisterData) : ((await invoke('getRegister')) as RegisterData));
+      return true;
+    } catch {
+      setNotice('That did not finish. Try again in a minute.');
+      return false;
+    } finally {
+      setBusy(null);
+    }
   };
 
   if (!data) return notice ? <SectionMessage appearance="error">{notice}</SectionMessage> : <Spinner label="Loading decisions" />;
 
   const open = data.conflicts.filter((c) => c.status === 'open').length;
-  const pending = data.conflicts.filter((c) => c.exception && !c.exception.approver).length;
+  const pending = data.conflicts.filter((c) => c.status === 'open' && c.exception && !c.exception.approver).length;
   const connected = data.sync.pageIds.length > 0 || data.decisions.length > 0;
 
   return (
@@ -321,26 +342,31 @@ function App() {
           <Heading size="large">Decision register</Heading>
           <Text color="color.text.subtle">
             {connected
-              ? `${data.decisions.length} decisions · ${open} open conflicts · ${pending} exceptions waiting · synced ${ago(data.sync.lastSyncAt)}`
+              ? `${data.decisions.length} decisions · ${open} open conflicts in this project · ${pending} exceptions waiting · synced ${ago(data.sync.lastSyncAt)}`
               : 'Team decisions, checked against every issue in Jira.'}
           </Text>
         </Stack>
         {connected && (
-          <Button
-            isDisabled={syncing}
-            onClick={async () => {
-              setSyncing(true);
-              setData((await invoke('syncNow')) as RegisterData);
-              setSyncing(false);
-            }}
-          >
-            {syncing ? 'Syncing…' : 'Sync from Confluence'}
+          <Button isDisabled={busy !== null} onClick={() => act('syncNow')}>
+            {busy === 'syncNow' ? 'Syncing…' : 'Sync from Confluence'}
           </Button>
         )}
       </Inline>
       {notice && <SectionMessage appearance="warning">{notice}</SectionMessage>}
+      {data.sync.lastError && (
+        <SectionMessage appearance="warning" title="Some decisions could not be read">
+          <Text>{data.sync.lastError}</Text>
+          <Text>If a page cannot be read, give the Tripwire app view access to its space, then sync again.</Text>
+        </SectionMessage>
+      )}
       {!connected ? (
-        <Setup onData={setData} />
+        data.canEdit ? (
+          <Setup onData={setData} />
+        ) : (
+          <SectionMessage appearance="information" title="No decision register yet">
+            <Text>Ask a Jira admin or an admin of this project to connect one on this page.</Text>
+          </SectionMessage>
+        )
       ) : (
         <Tabs id="register-tabs">
           <TabList>
@@ -350,7 +376,7 @@ function App() {
           </TabList>
           <TabPanel>
             <Box xcss={panel}>
-              <DecisionsTable data={data} onConfirm={(id) => act('confirmDecision', { id })} />
+              <DecisionsTable data={data} onAccept={(id) => act('acceptDecision', { id })} />
             </Box>
           </TabPanel>
           <TabPanel>
@@ -360,7 +386,7 @@ function App() {
           </TabPanel>
           <TabPanel>
             <Box xcss={panel}>
-              <Sources data={data} onData={setData} />
+              <Sources data={data} act={act} />
             </Box>
           </TabPanel>
         </Tabs>

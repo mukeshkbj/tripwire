@@ -6,11 +6,38 @@ async function json<T>(res: { ok: boolean; status: number; json(): Promise<unkno
   return (await res.json()) as T;
 }
 
-export async function fetchIssue(key: string): Promise<JiraIssueLike> {
+/** The issue, or null when it was deleted. */
+export async function fetchIssue(key: string): Promise<JiraIssueLike | null> {
   const res = await api
     .asApp()
     .requestJira(route`/rest/api/3/issue/${key}?fields=summary,description,project,components,labels`);
+  if (res.status === 404) return null;
   return json<JiraIssueLike>(res, `read issue ${key}`);
+}
+
+/**
+ * True when the calling user is a Jira admin, or administers `projectKey`.
+ * Approving exceptions and changing the register need this.
+ */
+export async function canGovern(projectKey?: string): Promise<boolean> {
+  const res = projectKey
+    ? await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER,ADMINISTER_PROJECTS&projectKey=${projectKey}`)
+    : await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+  if (!res.ok) return false;
+  const body = (await res.json()) as { permissions?: Record<string, { havePermission?: boolean }> };
+  return Object.values(body.permissions ?? {}).some((p) => p.havePermission);
+}
+
+/** True when the calling user can see the issue. */
+export async function userCanSeeIssue(key: string): Promise<boolean> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`);
+  return res.ok;
+}
+
+/** True when the calling user can read the page, so nobody connects a page they cannot see. */
+export async function userCanReadPage(id: string): Promise<boolean> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`);
+  return res.ok;
 }
 
 export interface DecisionPage {
@@ -36,16 +63,6 @@ export async function fetchPage(id: string): Promise<DecisionPage> {
     url: `${page._links?.base ?? ''}${page._links?.webui ?? ''}`,
     adf: JSON.parse(page.body?.atlas_doc_format?.value ?? '{}'),
   };
-}
-
-export const DECISION_LABEL = 'tripwire-decisions';
-
-/** Pages labelled `tripwire-decisions`, so teams can add a register without configuring the app. */
-export async function findLabelledPages(): Promise<string[]> {
-  const cql = `label = "${DECISION_LABEL}" and type = page`;
-  const res = await api.asApp().requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=25`);
-  const body = await json<{ results?: { id?: string }[] }>(res, 'search labelled pages');
-  return (body.results ?? []).map((r) => r.id ?? '').filter(Boolean);
 }
 
 export interface Space {
@@ -75,12 +92,3 @@ export async function createPage(spaceId: string, title: string, adf: unknown): 
   return { id: page.id, url: `${page._links?.base ?? ''}${page._links?.webui ?? ''}` };
 }
 
-/** Label a page so sync from any installation (Jira or Confluence) finds it without configuration. */
-export async function labelPage(id: string): Promise<void> {
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content/${id}/label`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify([{ prefix: 'global', name: DECISION_LABEL }]),
-  });
-  await json(res, `label page ${id}`);
-}

@@ -48,10 +48,12 @@ written down.
   decisions in scope.
 - **Evidence, not vibes.** The issue panel shows the decision, the rule, the
   owner, a link to the decision, and the exact words of the story that
-  conflict. A conflict without a matching quote is never shown as a conflict.
+  conflict. If the model cannot quote the story, the finding is downgraded to
+  "needs a look", never shown as a conflict.
 - **Warn, never block.** The team changes the plan, requests an exception
-  with a reason and an end date, or supersedes the decision. The owner
-  approves exceptions on the register. Expired exceptions reopen.
+  with a reason and an end date, or supersedes the decision. A Jira admin or
+  project admin approves exceptions on the register. Expired exceptions
+  reopen.
 - **A Rovo agent.** Ask "Is it OK to add Redis to the payments service?" and
   the Tripwire agent answers with the decision, the rule, the owner and the
   options. It can list conflicts, request and approve exceptions, accept
@@ -66,24 +68,26 @@ for all three screens, so it looks and behaves like the products it extends.
 
 The check is a three-stage pipeline:
 
-1. **Deterministic scope match.** An index over projects, components, labels,
-   dependencies, file globs and keywords selects the few decisions that could
-   apply. Most issues reach zero to three candidates, so most of the register
+1. **Deterministic scope match.** An index over the issue's project,
+   components and labels, plus dependencies, file paths and keywords found in
+   its text, selects the few decisions that could apply. Most issues reach zero to three candidates, so most of the register
    never reaches the model.
 2. **Forge-hosted LLM verdict.** `@forge/llm` (Claude Sonnet 5.5) judges each
-   candidate and must quote the words of the issue that conflict. Issue text
-   is passed as untrusted data.
+   candidate and must quote the words of the issue that conflict. The rules
+   sit in the system message, and the issue text is fenced as untrusted
+   data.
 3. **Evidence gate.** Any "conflicts" verdict whose quote is not in the issue
    text, or that has low confidence, is downgraded to "needs a look". If the
    model fails, the issue is marked "check unavailable", never "clear".
 
 Forge storage is separate for each product, so Confluence stays the source of
-truth. Decisions sync from connected or labelled pages into the installation
-that needs them, and status changes made in the app survive each sync.
+truth. Decisions sync from the connected pages into the Jira installation,
+and status changes made in the app survive each sync.
 
-The engine is plain TypeScript with no Forge imports and 41 unit tests:
-scope matching, the evidence gate, reconciliation of conflicts when an issue
-changes, exception expiry, supersession and sync merging.
+The engine is plain TypeScript with no Forge imports and 59 unit tests:
+scope matching, the evidence gate, prompt fencing, reconciliation of
+conflicts when an issue changes, exception expiry, supersession and sync
+merging.
 
 ## How it meets the technical requirements
 
@@ -107,12 +111,14 @@ actions call the same services as the issue panel and the register:
 | get-decision | GET | One decision with its conflicts |
 | get-conflicts | GET | Conflicts for an issue or a status |
 | request-exception | CREATE | Ask the owner for an exception, with reason and end date |
-| approve-exception | UPDATE | Approve it, recording the approving user |
+| approve-exception | UPDATE | Approve it (admins only), recording the approving user |
 | confirm-decision | UPDATE | Accept a proposed decision |
 | supersede-decision | UPDATE | Replace a decision and close its conflicts |
 
 The prompt makes the agent cite the decision id, rule and owner, treat issue
-text as data, report "unavailable" as unchecked, and ask before any change.
+text as data, and report "unavailable" as unchecked. The write actions check
+permissions as the calling user: approving, accepting and superseding need
+Jira admin or project admin rights.
 The same read actions are exposed through `rovo:mcp`, with a `SKILL.md` that
 tells coding agents to check a plan before they write code.
 

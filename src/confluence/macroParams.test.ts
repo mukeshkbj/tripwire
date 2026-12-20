@@ -30,4 +30,15 @@ describe('extractDecisionParams', () => {
     const adf = { type: 'doc', content: [macro('tripwire-decision-macro', { guestParams: { title: 't' } })] };
     expect(extractDecisionParams(adf)).toEqual([]);
   });
+
+  it('finds inline and bodied macros too', () => {
+    const adf = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'inlineExtension', attrs: { extensionKey: 'tripwire-decision-macro', parameters: { id: 'DEC-2' } } }] },
+        { type: 'bodiedExtension', attrs: { extensionKey: 'tripwire-decision-macro', parameters: { id: 'DEC-3' } } },
+      ],
+    };
+    expect(extractDecisionParams(adf).map((d) => d.id)).toEqual(['DEC-2', 'DEC-3']);
+  });
 });

@@ -12,10 +12,16 @@ function norm(s: string): string {
   return s.trim().toLowerCase();
 }
 
+/** Whole-word (or whole-phrase) match, so "log" does not match "catalog". */
+function wordRegExp(word: string): RegExp {
+  const escaped = norm(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`);
+}
+
 export interface ScopeIndex {
   byKey: Map<string, Decision[]>;
   globs: { re: RegExp; decision: Decision }[];
-  keywords: { word: string; decision: Decision }[];
+  words: { re: RegExp; decision: Decision }[];
   global: Decision[];
 }
 
@@ -28,7 +34,7 @@ function indexKey(kind: string, value: string): string {
 }
 
 export function buildScopeIndex(decisions: Decision[]): ScopeIndex {
-  const idx: ScopeIndex = { byKey: new Map(), globs: [], keywords: [], global: [] };
+  const idx: ScopeIndex = { byKey: new Map(), globs: [], words: [], global: [] };
   const push = (kind: string, value: string, d: Decision) => {
     const k = indexKey(kind, value);
     const list = idx.byKey.get(k) ?? [];
@@ -41,9 +47,12 @@ export function buildScopeIndex(decisions: Decision[]): ScopeIndex {
     for (const v of s.projects ?? []) push('project', v, d);
     for (const v of s.components ?? []) push('component', v, d);
     for (const v of s.labels ?? []) push('label', v, d);
-    for (const v of s.dependencies ?? []) push('dependency', v, d);
+    for (const v of s.dependencies ?? []) {
+      push('dependency', v, d);
+      idx.words.push({ re: wordRegExp(v), decision: d });
+    }
     for (const g of s.fileGlobs ?? []) idx.globs.push({ re: globToRegExp(g), decision: d });
-    for (const w of s.keywords ?? []) idx.keywords.push({ word: norm(w), decision: d });
+    for (const w of s.keywords ?? []) if (norm(w)) idx.words.push({ re: wordRegExp(w), decision: d });
     const scoped = Object.values(s).some((v) => (v?.length ?? 0) > 0);
     if (!scoped) idx.global.push(d);
   }
@@ -66,8 +75,8 @@ export function candidateDecisions(idx: ScopeIndex, change: ChangeSummary): Deci
     if (change.filePaths.some((p) => re.test(p))) add(decision);
   }
   const text = change.text.toLowerCase();
-  for (const { word, decision } of idx.keywords) {
-    if (word && text.includes(word)) add(decision);
+  for (const { re, decision } of idx.words) {
+    if (re.test(text)) add(decision);
   }
   for (const d of idx.global) add(d);
   return [...hits.values()];

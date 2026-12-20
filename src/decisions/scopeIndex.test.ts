@@ -66,4 +66,15 @@ describe('scopeIndex', () => {
     const hits = candidateDecisions(idx, change({ text: 'anything' })).map((d) => d.id);
     expect(hits).toEqual(['DEC-12']);
   });
+
+  it('matches keywords as whole words only', () => {
+    const idx = buildScopeIndex([decision('DEC-2', { keywords: ['log'] })]);
+    expect(candidateDecisions(idx, change({ text: 'update the product catalog' }))).toEqual([]);
+    expect(candidateDecisions(idx, change({ text: 'write the payload to the log.' })).map((d) => d.id)).toEqual(['DEC-2']);
+  });
+
+  it('matches a dependency named in the change text', () => {
+    const idx = buildScopeIndex([decision('DEC-4', { dependencies: ['crypto-js'] })]);
+    expect(candidateDecisions(idx, change({ text: 'Encrypt tokens in the browser with crypto-js' })).map((d) => d.id)).toEqual(['DEC-4']);
+  });
 });
