@@ -39,6 +39,18 @@ evening; the user records the video and submits Tuesday morning.
 
 Evidence: `npx tsc --noEmit` clean; `npx vitest run` 59/59.
 
+## Done (20 Dec, later)
+
+- Private repo https://github.com/mukeshkbj/tripwire, pushed.
+- Forge auth: `forge login` cannot persist on MMHV (credential file cannot be
+  secured). Each command runs with FORGE_EMAIL/FORGE_API_TOKEN from the T3
+  secret files via scratchpad `fg.sh`. Delete those files at the end.
+- `forge lint` clean. Deployed development v6.0.0 (Runs on Atlassian
+  eligible); Jira and Confluence installs upgraded to v6.
+- Mock judge (claude-sonnet-5-5): T7 D7 I6 Inn7 P5; lead with Rovo Agents.
+  Applied: semantic shortlist fallback, conflict comment, user-context sync,
+  wording. 64 tests.
+
 ## Remaining
 
 1. Node 24.22+ so Forge CLI 16.2 runs. Global CLI is now 16.2. winget upgrade
