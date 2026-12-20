@@ -94,9 +94,12 @@ shows both development installs up to date.
   a failed shortlist keeps conflicts open; glob `?` escaped; replacement ids
   validated; approval needs a pending, unexpired request; duplicate pending
   requests refused; register lists only conflicts the viewer can open; agent
-  confirms before request-exception; on-issue-event timeout 120 s. 70 tests.
-- NOT yet deployed: the credential request timed out. Development and
-  production still run the previous build.
+  confirms before request-exception. 70 tests.
+- Deployed: development 6.5.0 (Jira and Confluence installs up to date),
+  production 2.1.0. Credential files deleted.
+- Known limit: Forge allows custom timeouts only on consumer and scheduled
+  functions, so a shortlist plus judge call can still exceed the 25 s trigger
+  limit when both run slow.
 - Demo video: demo/tripwire-demo.mp4 (2:51, 1920x1080, H.264/AAC), built by
   `python demo/build.py` from demo/shots (live dev site, PAY-24 created for
   it) with the Windows "Hazel" SAPI voice.
@@ -106,8 +109,6 @@ shows both development installs up to date.
 ## Remaining (need the user)
 
 1. Done: video Public at https://youtu.be/5BotB3nu4iQ (checked signed out).
-2. Redeploy development and production with the review fixes (needs Forge
-   credentials).
 3. Submit on Devpost from the user's account, using DEVPOST.md.
 4. Confirm the official judging criteria names in JUDGING_SELF_CHECK.md.
 
