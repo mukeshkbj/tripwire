@@ -26,13 +26,19 @@ evening; the user records the video and submits Tuesday morning.
   tools; `app.rovo` metadata added (required from 5 Jan 2027).
 - Cut: Bitbucket, Confluence page checks, Teamwork Graph write-back, seed
   script.
-- Docs: README, SKILL.md, architecture.
+- Docs: README, SKILL.md, architecture, docs/submission (TESTING, DEPLOY_CHECKLIST,
+  DEVPOST, VIDEO_SCRIPT), docs/judges-setup.md. JUDGING_SELF_CHECK after live test.
+- Code review delegated (claude-sonnet-5-5), results pending.
 
 Evidence: `npx tsc --noEmit` clean; `npx vitest run` 41/41.
 
 ## Remaining
 
-1. Node 24.22+ (winget upgrade started) so Forge CLI 16.2 runs; `forge lint`.
+1. Node 24.22+ so Forge CLI 16.2 runs. Global CLI is now 16.2. winget upgrade
+   of system Node is pending (likely a UAC prompt). Portable fallback:
+   `C:\Users\mukes\tools\node-v24.22.3-win-x64\node.exe` +
+   `C:\Users\mukes\bin\npm-global\node_modules\@forge\cli\out\bin\cli.js`.
+   CLI 16 `forge lint` needs login.
 2. User: `forge login`.
 3. Deploy to development, install in Jira and Confluence on
    one-atlas-bjfw.atlassian.net, then verify in a browser and take screenshots:
